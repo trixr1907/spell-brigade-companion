@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    background-color: #0a0d14;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #2a3447;
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  .hud-panel {
+    @apply rounded-md border border-slate-line bg-slate-hud;
+  }
+
+  .hud-title {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-slate-400;
+  }
+
+  .orig-badge {
+    @apply inline-flex items-center rounded border border-slate-soft px-1 font-mono text-[10px] leading-4 text-slate-400;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs transition-colors;
+  }
+}
+
+/* Ultra-Kompakt-Modus: kleinere Root-Schrift skaliert alle rem-basierten Größen mit */
+html[data-density='ultra'] {
+  font-size: 13px;
+}
+
+[data-density='ultra'] .hud-panel {
+  @apply rounded;
+}
+
+[data-density='ultra'] .hud-main {
+  gap: 0.5rem;
+  padding: 0.5rem;
+}

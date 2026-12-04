@@ -1,0 +1,9 @@
+node_modules
+dist
+*.local
+.env
+.env.*
+.DS_Store
+npm-debug.log*
+# Lokalisierungstabelle des Spiels: nur lokal zum Neuerzeugen von src/data/gameNamesDe.ts
+scripts/data/
