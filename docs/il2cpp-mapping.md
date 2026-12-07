@@ -229,9 +229,26 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`,
   - `List<ulong> clientIdsWhoQuit { get; set; }`, `bool IsEndingRun { get; }`, `bool runWasCompletedSuccessfully { get; set; }`
   - `void HandleEnd(RunEndReason runEndReason)`, `void HandleEndBossDefeated()`, `void HandleEndAllPlayersDied()`, `void HandleEndHostQuit()`, `void HandleEndDisconnect()`
   - `void SetRunRecord(RunRecord runRecord)`, `void ReturnToMainMenu()`, `static bool AreAnyPlayersRespawning()`
-  - Datenquelle für Run-Ende und Todesursache (`RunEndReason`), nur Lesezugriff. Die Rolle von `RunRecord` als Quelle für Debrief-Daten ist **offen**, bis `RunRecord` gelesen ist.
+  - Datenquelle für Run-Ende und Todesursache (`RunEndReason`), nur Lesezugriff.
 
 Weiterhin **offen**: Mana-Gain-Leader, Scroll-/Potion-/Magnet-Positionen, Arena-Geometrie, Soft-Cap-Werte, DPS-Formeln, Friendly-Fire-Flag pro Ereignis, Status-Timer.
+
+### Debrief-Quelle: RunRecord, CachedStat, IFinalUpgrade (verifiziert)
+
+Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`.
+
+- `RunRecord : Il2CppSystem.Object` (Lesezugriff auf die Properties)
+  - `RunState State`, `World World`, `Difficulty Difficulty`
+  - `float ProgressReached`, `int PlayTimeInSeconds`, `int LevelObtained`, `float TotalExperienceGathered`
+  - `bool IsEndlessModeEnabled`, `int EndlessCycleNumber`, `int CompletedObjectives`
+  - `List<PlayerRecord> PlayerRecords`
+  - `RunRecordMessage ToMessage()`, `bool IsSuccessfulOrHasCompletedCycle()`, `bool WorldIsFinished()`, `bool IsEndlessWithCompletedCycle()`
+  - `PlayerRecord` ist als Typ bestätigt, seine Felder sind **offen**.
+- `CachedStat : Il2CppSystem.Object`
+  - `StatType StatType`, `float Value`, `string DisplayText` (je `{ get; }`)
+- `IFinalUpgrade : Il2CppObjectBase`
+  - `void Initialize(ulong clientId)`
+- Enum-Literale von `StatType` und `World`/`Difficulty` sind **offen**.
 
 ## Offene Punkte (nicht implementieren, bevor sie gelesen sind)
 
