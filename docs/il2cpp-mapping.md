@@ -203,7 +203,7 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`,
   - `void OnHealthChanged(float currentHealth, float maxHealth)` (Callback, nur Signatur gelesen)
 - `BossPhase : NetworkBehaviour`
   - `float HealthThresholdForTransition { get; }`, `float healthThresholdForTransition { get; set; }`
-  - `BossPhaseState state { get; set; }`, Enum `BossPhaseState : System.Enum` (nur `int value__` gelesen). Die Literalwerte sind **offen**, weil das Werkzeug sie nicht ausgibt.
+  - `BossPhaseState state { get; set; }`, Enum `BossPhaseState : System.Enum` mit `int value__`. Literale (verifiziert): `Entering = 1`, `Executing = 2`, `Exiting = 3`.
 - `PartyLevelManager : NetworkSingleton<PartyLevelManager>`
   - `int level { get; set; }`, `NetworkVariable<float> currentExperience { get; set; }`
   - `int GetLevel()`, `float GetGatheredExperience()`
