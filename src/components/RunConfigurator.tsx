@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getVersion } from '@tauri-apps/api/app';
+import { isTauri } from '@tauri-apps/api/core';
 import { Crown, Maximize2, Minimize2, RotateCcw, Search, Shirt, ShieldAlert, Shrink, User, Users } from 'lucide-react';
 import { REALMS, getRealm } from '../data/realms';
 import { STANDARD_COVENANTS, TRIAL_COVENANTS } from '../data/scrollsAndCovenants';
@@ -45,6 +47,21 @@ interface Props {
 export function RunConfigurator({ run, onConfig, onReset, density, onDensity, onOpenPalette, onCompact, activeTab, onTab }: Props) {
   const nameStyle = useNameStyle();
   const [showCovenants, setShowCovenants] = useState(run.covenants.length > 0);
+  const [appVersion, setAppVersion] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let active = true;
+    getVersion().then(
+      (v) => {
+        if (active) setAppVersion(v);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
   const realm = getRealm(run.realmId);
 
   const toggleCovenant = (id: CovenantId) => {
@@ -64,6 +81,11 @@ export function RunConfigurator({ run, onConfig, onReset, density, onDensity, on
         <span className="mr-1 hidden items-baseline gap-1.5 sm:inline-flex" title="Spellsight · developed by Ivo">
           <span className="font-mono text-[11px] font-bold tracking-widest text-el-ice">SPELLSIGHT</span>
           <span className="hidden text-[10px] text-slate-500 lg:inline">developed by Ivo</span>
+          {appVersion ? (
+            <span className="font-mono text-[10px] text-slate-500" title="Installierte Version">
+              v{appVersion}
+            </span>
+          ) : null}
         </span>
 
         <WizardPicker value={run.wizardId} onChange={(wizardId) => onConfig({ wizardId })} />
