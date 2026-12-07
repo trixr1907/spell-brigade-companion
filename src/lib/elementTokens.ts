@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { ELEMENTS } from '../data/infusions';
-import type { ElementId } from '../types';
+import type { AdvancedInfusionId, ElementId } from '../types';
 
 /**
  * Zentrale Design-Tokens pro Element.
@@ -59,6 +59,34 @@ export const ELEMENT_TOKENS: Record<ElementId, ElementTokens> = {
   ice: makeTokens(ELEMENTS.ice.color),
   dark: makeTokens(ELEMENTS.dark.color),
 };
+
+/**
+ * Hand-abgestimmte Design-Tokens für alle 15 benannten Infusions.
+ * Jede Farbe ist visuell auf den Fantasienamen der Kombination
+ * abgestimmt, statt die Elementfarben mechanisch zu mischen.
+ */
+export const INFUSION_TOKENS: Record<AdvancedInfusionId, ElementTokens> = {
+  wildfire:   makeTokens('#FF4D00'),
+  plasma:     makeTokens('#FFB800'),
+  brimstone:  makeTokens('#D4940A'),
+  frostbite:  makeTokens('#E8577E'),
+  hellfire:   makeTokens('#D32F6B'),
+  thunder:    makeTokens('#FFD700'),
+  flux:       makeTokens('#B8D800'),
+  glint:      makeTokens('#7CEFFF'),
+  shadowbolt: makeTokens('#9B59FF'),
+  corrosion:  makeTokens('#69A818'),
+  miasma:     makeTokens('#5BBFA0'),
+  blight:     makeTokens('#8B6BBF'),
+  frost:      makeTokens('#2EAEE0'),
+  wither:     makeTokens('#6B7FCC'),
+  void:       makeTokens('#5B21B6'),
+};
+
+/** Tokens für eine benannte Infusion; Fallback auf Neutral. */
+export function tokenForInfusion(id: AdvancedInfusionId): ElementTokens {
+  return INFUSION_TOKENS[id] ?? NEUTRAL_TOKENS;
+}
 
 /** Tokens einer Element-Kombination: Mischfarbe der beiden Elemente. */
 export function pairTokens(a: ElementId, b: ElementId): ElementTokens {

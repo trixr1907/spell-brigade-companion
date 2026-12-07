@@ -35,7 +35,7 @@ export function LiveRunTracker({ run, onSlotChange, onToggleObjective, onToggleC
 
   return (
     <Panel title="Live-Run-Tracker" icon={Crosshair}>
-      <ol className="grid gap-2 sm:grid-cols-2">
+      <ol className="stagger-in grid gap-2 sm:grid-cols-2">
         {SLOT_UNLOCKS.map((unlock) => {
           const tracked = run.slots[unlock.slot];
           const planned = build?.slots.find((s) => s.slot === unlock.slot);
@@ -61,7 +61,7 @@ export function LiveRunTracker({ run, onSlotChange, onToggleObjective, onToggleC
             <ListChecks className="h-3 w-3" aria-hidden />
             Objectives {objectivesDone}/4
           </SectionTitle>
-          <ul className="grid grid-cols-2 gap-1">
+          <ul className="stagger-in grid grid-cols-2 gap-1">
             {OBJECTIVE_LABELS.map((label, i) => (
               <li key={label}>
                 <CheckRow label={label} checked={run.objectivesDone[i] === true} onToggle={() => onToggleObjective(i)} />
@@ -71,7 +71,7 @@ export function LiveRunTracker({ run, onSlotChange, onToggleObjective, onToggleC
         </div>
         <div>
           <SectionTitle>Scroll-Kisten {chestsDone}/3</SectionTitle>
-          <ul className="grid grid-cols-2 gap-1">
+          <ul className="stagger-in grid grid-cols-2 gap-1">
             {CHEST_LABELS.map((label, i) => (
               <li key={label}>
                 <CheckRow label={label} checked={run.chestsDone[i] === true} onToggle={() => onToggleChest(i)} />

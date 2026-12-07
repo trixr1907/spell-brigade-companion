@@ -15,12 +15,14 @@ Ein neuer Schritt beginnt immer bei „Nächster Schritt“.
 | 2 | Plattformschicht `LogSource`, Speicher-Schnittstelle, IndexedDB-Verlauf | erledigt (2026-12-07) |
 | 3 | Tauri-2-Programm: Pfaderkennung, Tail, Rotation, SQLite | fertig (Test im laufenden Fenster steht aus) |
 | 4 | Kompaktfenster, Always-on-top, Tray, globale Hotkeys, Einrichtungsassistent | fertig bis auf den Test im laufenden Fenster |
-| 5 | Statistikseite, Prognosen, Empfehlungen mit Begründung | fertig, Test im Programm offen |
+| 5 | Statistikseite, Prognosen, Empfehlungen mit Begründung | erledigt (2026-12-07, Test im Programm durch Ivo bestanden) |
 | 6 | Installer über GitHub Releases, Auto-Update, CI | erledigt (2026-12-07, Update von 0.1.0 auf 0.1.1 durch Ivo bestätigt) |
 
 ## Nächster Schritt
 
-Alle Phasen 0 bis 6 sind abgeschlossen. Ivo hat am 2026-12-07 das Auto-Update und die Tests im laufenden Fenster bestätigt. Der nächste Punkt ist offen und braucht eine Entscheidung von Ivo.
+Alle Phasen 0 bis 6 sind abgeschlossen. Der Endnutzer-Feinschliff ist erledigt (2026-12-07): Meldung „Log-Format unbekannt“ und README mit SmartScreen-Hinweis. Offen und von Ivo zu entscheiden:
+1. Version 1.x: Export und Import des Verlaufs als JSON, Englisch als zweite Sprache.
+2. Linux- und macOS-Pfade: bisher ungeprüft, braucht Zugriff auf diese Systeme.
 
 Phase 4:
 1. Nur eine Instanz, Fensterposition und -größe speichern, Tray-Symbol mit „Immer im Vordergrund“, globales Tastenkürzel `Strg+Alt+S` (erledigt 2026-12-07, Test im Fenster steht aus).
@@ -60,6 +62,8 @@ Einschränkung: Die Suche lief über Schlüsselwörter. Zeilen ohne diese Wörte
 | 2026-12-07 | Paketname `spell-brigade-companion` in package.json bleibt (nur intern sichtbar, spart Änderungen an package-lock.json) |
 
 ## Protokoll
+
+- **2026-12-07:** Endnutzer-Feinschliff: Der Tracker setzt `formatUnknown`, wenn nach 2000 nicht leeren Zeilen weder Rang-Block, Run-Start, Shop noch Zauberer erkannt wurde. Das Panel zeigt dann „Log-Format unbekannt“ (`src/lib/playerLog.ts`, `src/components/ProgressPanel.tsx`). Neuer Test in `tests/formatCheck.test.ts`. `README.md` mit Installation, SmartScreen-Hinweis und Hinweis zum Log-Format angelegt. `npm test`: 49 von 49 bestanden, `npx tsc --noEmit` ohne Fehler. Offen: Test der Meldung im laufenden Programm.
 
 - **2026-12-07:** Ivo hat bestätigt, dass das Auto-Update von 0.1.0 auf 0.1.1 funktioniert und die Tests im laufenden Fenster (Phasen 3 bis 5) bestanden sind. Phase 6 ist damit abgeschlossen.
 - **2026-12-07:** Phase 6: Versionsanzeige „v<Version>“ in der Kopfzeile von `RunConfigurator` (Version über `getVersion()` aus Tauri, im Browser leer). Version in `package.json` und `tauri.conf.json` auf 0.1.1 gesetzt, auf `main` gepusht, Tag `v0.1.1` angelegt. CI, Deploy auf GitHub Pages und Release-Workflow liefen erfolgreich. Der Release-Entwurf enthielt `latest.json`, den NSIS-Installer, die MSI und die `.sig`-Dateien. Er wurde veröffentlicht und ist „Latest“. Offen: Update von 0.1.0 auf 0.1.1 auf Ivos PC prüfen.

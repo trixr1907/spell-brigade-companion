@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Languages, LayoutGrid, Shrink, X } from 'lucide-react';
+import { useT } from '../i18n/useT';
 import { isDesktop, playerLogPath } from '../platform/tauriLogSource';
 import { GameName, Segmented } from './ui';
 import type { SegOption } from './ui';
@@ -23,94 +24,83 @@ type LogStatus =
 
 const STEP_COUNT = 3;
 
-const VIEW_OPTIONS: readonly SegOption<ViewMode>[] = [
-  { value: 'hud', label: 'HUD', icon: LayoutGrid },
-  { value: 'compact', label: 'Kompakt', icon: Shrink },
-];
-
-const NAME_OPTIONS: readonly SegOption<NameStyle>[] = [
-  { value: 'de', label: 'Deutsch + Original', icon: Languages },
-  { value: 'en', label: 'Nur Englisch' },
-];
-
 const BTN =
   'inline-flex items-center gap-1 rounded border border-slate-line bg-slate-hud px-3 py-1.5 text-xs text-slate-300 transition-colors hover:border-slate-soft hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-soft';
 const BTN_PRIMARY = `${BTN} border-el-fire/50 text-el-fire hover:border-el-fire hover:text-el-fire`;
 
 function LogStep({ status }: { status: LogStatus }) {
+  const t = useT();
   return (
     <>
-      <h3 className="text-sm font-semibold text-slate-100">Player.log</h3>
-      <p>
-        Spellsight liest den Fortschritt aus der Log-Datei des Spiels. Am Spiel selbst wird nichts verändert.
-      </p>
-      {status.kind === 'checking' ? <p className="text-slate-400">Pfad wird ermittelt …</p> : null}
+      <h3 className="text-sm font-semibold text-slate-100">{t('setup.logTitle')}</h3>
+      <p>{t('setup.logHint')}</p>
+      {status.kind === 'checking' ? <p className="text-slate-400">{t('setup.logChecking')}</p> : null}
       {status.kind === 'found' ? (
         <>
-          <p>Das Desktop-Programm liest diese Datei automatisch mit:</p>
+          <p>{t('setup.logFoundIntro')}</p>
           <code className="block break-all rounded border border-slate-line bg-obsidian px-2 py-1.5 text-xs text-slate-200">
             {status.path}
           </code>
-          <p className="text-slate-400">
-            Das Spiel legt die Datei beim Start an. Bleibt der Fortschritt leer, starte das Spiel einmal.
-          </p>
+          <p className="text-slate-400">{t('setup.logAutoHint')}</p>
         </>
       ) : null}
       {status.kind === 'missing' ? (
-        <p className="text-amber-300">
-          Der Pfad zu Player.log wurde nicht gefunden, weil die Umgebungsvariable USERPROFILE fehlt. Ohne sie
-          funktioniert das Mitlesen nicht.
-        </p>
+        <p className="text-amber-300">{t('setup.logMissing')}</p>
       ) : null}
       {status.kind === 'error' ? (
-        <p className="text-amber-300">
-          Der Pfad zu Player.log konnte nicht abgefragt werden. Die übrigen Funktionen laufen trotzdem.
-        </p>
+        <p className="text-amber-300">{t('setup.logError')}</p>
       ) : null}
       {status.kind === 'browser' ? (
-        <p>
-          Im Browser liest Spellsight die Datei nur, wenn du Player.log im Fortschritts-Panel auswählst. Das geht in
-          Chrome und Edge. Das Desktop-Programm findet die Datei selbst.
-        </p>
+        <p>{t('setup.logBrowser')}</p>
       ) : null}
     </>
   );
 }
 
 function NameStep({ nameStyle, onNameStyle }: { nameStyle: NameStyle; onNameStyle: (style: NameStyle) => void }) {
+  const t = useT();
+  const nameOptions: readonly SegOption<NameStyle>[] = useMemo(
+    () => [
+      { value: 'de', label: t('setup.nameOptionDe'), icon: Languages },
+      { value: 'en', label: t('setup.nameOptionEn') },
+    ],
+    [t],
+  );
   return (
     <>
-      <h3 className="text-sm font-semibold text-slate-100">Spielnamen</h3>
-      <Segmented options={NAME_OPTIONS} value={nameStyle} onChange={onNameStyle} ariaLabel="Spielnamen wählen" />
+      <h3 className="text-sm font-semibold text-slate-100">{t('setup.nameQuestion')}</h3>
+      <Segmented options={nameOptions} value={nameStyle} onChange={onNameStyle} ariaLabel={t('setup.nameQuestion')} />
       <p>
-        Beispiel: <GameName name="Aether Beam" className="font-semibold text-slate-100" />
+        {t('setup.nameExamplePrefix')} <GameName name="Aether Beam" className="font-semibold text-slate-100" />
       </p>
-      <p className="text-slate-400">
-        Die Suche findet Einträge in beiden Sprachen. Später ändern: Schnellsuche (Strg+K), Befehl „Spielnamen
-        umschalten“.
-      </p>
+      <p className="text-slate-400">{t('setup.nameHint')}</p>
     </>
   );
 }
 
 function ViewStep({ viewMode, onViewMode }: { viewMode: ViewMode; onViewMode: (mode: ViewMode) => void }) {
+  const t = useT();
+  const viewOptions: readonly SegOption<ViewMode>[] = useMemo(
+    () => [
+      { value: 'hud', label: t('setup.viewHud'), icon: LayoutGrid },
+      { value: 'compact', label: t('setup.viewCompact'), icon: Shrink },
+    ],
+    [t],
+  );
   return (
     <>
-      <h3 className="text-sm font-semibold text-slate-100">Ansicht</h3>
-      <Segmented options={VIEW_OPTIONS} value={viewMode} onChange={onViewMode} ariaLabel="Ansicht wählen" />
+      <h3 className="text-sm font-semibold text-slate-100">{t('setup.viewQuestion')}</h3>
+      <Segmented options={viewOptions} value={viewMode} onChange={onViewMode} ariaLabel={t('setup.viewQuestion')} />
       <p>
-        {viewMode === 'hud'
-          ? 'HUD zeigt Build, Run-Tracker, Infusionen, Tipps und Karte in drei Spalten. Gut für einen zweiten Monitor.'
-          : 'Kompakt zeigt nur den aktuellen Run, den aktiven Zauberer und den nächsten Rang. Gut für ein kleines Fenster neben dem Spiel.'}
+        {viewMode === 'hud' ? t('setup.viewHudDesc') : t('setup.viewCompactDesc')}
       </p>
-      <p className="text-slate-400">
-        Später umschalten: Knopf „Kompakt“ oder „HUD-Ansicht“, Tray-Menü oder Schnellsuche (Strg+K).
-      </p>
+      <p className="text-slate-400">{t('setup.viewHint')}</p>
     </>
   );
 }
 
 export function SetupWizard({ viewMode, onViewMode, nameStyle, onNameStyle, onFinish }: Props) {
+  const t = useT();
   const desktop = useMemo(() => isDesktop(), []);
   const [step, setStep] = useState(0);
   const [logStatus, setLogStatus] = useState<LogStatus>(desktop ? { kind: 'checking' } : { kind: 'browser' });
@@ -133,7 +123,6 @@ export function SetupWizard({ viewMode, onViewMode, nameStyle, onNameStyle, onFi
     };
   }, [desktop]);
 
-  // Fokus auf die Überschrift, damit Tastatur und Screenreader beim Schrittwechsel mitkommen.
   useEffect(() => {
     headingRef.current?.focus();
   }, [step]);
@@ -163,12 +152,12 @@ export function SetupWizard({ viewMode, onViewMode, nameStyle, onNameStyle, onFi
             tabIndex={-1}
             className="text-sm font-semibold text-white focus:outline-none"
           >
-            Einrichtung · Schritt {step + 1} von {STEP_COUNT}
+            {t('setup.step', step + 1, STEP_COUNT)}
           </h2>
           <button
             type="button"
             onClick={onFinish}
-            aria-label="Einrichtung überspringen"
+            aria-label={t('setup.skip')}
             className="text-slate-500 hover:text-slate-200"
           >
             <X className="h-4 w-4" aria-hidden />
@@ -183,17 +172,17 @@ export function SetupWizard({ viewMode, onViewMode, nameStyle, onNameStyle, onFi
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-line px-4 py-3">
           <button type="button" className={BTN} onClick={onFinish}>
-            Überspringen
+            {t('setup.skip')}
           </button>
           <div className="flex gap-2">
             {step > 0 ? (
               <button type="button" className={BTN} onClick={() => setStep((s) => Math.max(0, s - 1))}>
-                Zurück
+                {t('setup.back')}
               </button>
             ) : null}
             {last ? (
               <button type="button" className={BTN_PRIMARY} onClick={onFinish}>
-                Fertig
+                {t('setup.finish')}
               </button>
             ) : (
               <button
@@ -201,7 +190,7 @@ export function SetupWizard({ viewMode, onViewMode, nameStyle, onNameStyle, onFi
                 className={BTN_PRIMARY}
                 onClick={() => setStep((s) => Math.min(STEP_COUNT - 1, s + 1))}
               >
-                Weiter
+                {t('setup.next')}
               </button>
             )}
           </div>

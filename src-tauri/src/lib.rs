@@ -1,3 +1,4 @@
+mod bridge;
 mod history;
 mod tail;
 mod update;
@@ -57,6 +58,8 @@ pub fn run() {
 
       window::setup_tray(app.handle())?;
       window::register_shortcut(app.handle());
+
+      bridge::start(app.handle().clone());
 
       // Nur im Release-Programm: Debug-Builds sollen sich nicht durch eine installierte Version ersetzen.
       if !cfg!(debug_assertions) {

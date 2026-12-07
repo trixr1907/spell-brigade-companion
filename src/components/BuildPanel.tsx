@@ -92,7 +92,7 @@ export function BuildPanel({ run, builds, favorites, onToggleFavorite, onSelectB
                 } ${fits ? '' : 'opacity-60'}`}
               >
                 <TierBadge tier={b.tier} />
-                <span className="font-medium">{b.titleDe}</span>
+                <span className="font-display font-medium">{b.titleDe}</span>
                 {fits ? null : (
                   <span className="text-[10px] text-slate-500">
                     ({MODE_FIT_LABELS[b.mode]}, {OUTFIT_FIT_LABELS[b.outfit]})

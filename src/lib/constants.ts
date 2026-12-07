@@ -31,6 +31,20 @@ export const BUILD_TAG_LABELS: Record<BuildTag, string> = {
   'covenant-proof': 'Covenant-fest',
 };
 
+const BUILD_TAG_LABELS_EN: Record<BuildTag, string> = {
+  'meta-dps': 'Meta-DPS',
+  'coop-safe': 'Co-Op Safe',
+  support: 'Support',
+  'boss-melter': 'Boss Melter',
+  ascension: 'Ascension Build',
+  'crowd-control': 'Crowd Control',
+  'covenant-proof': 'Covenant-Proof',
+};
+
+export function buildTagLabels(locale: 'de' | 'en'): Record<BuildTag, string> {
+  return locale === 'en' ? BUILD_TAG_LABELS_EN : BUILD_TAG_LABELS;
+}
+
 export const INFUSION_TAG_LABELS: Record<InfusionTag, string> = {
   'boss-killer': 'Boss-Killer',
   'crowd-control': 'Crowd Control',
@@ -39,11 +53,33 @@ export const INFUSION_TAG_LABELS: Record<InfusionTag, string> = {
   'coop-strong': 'Co-Op-Stark',
 };
 
+const INFUSION_TAG_LABELS_EN: Record<InfusionTag, string> = {
+  'boss-killer': 'Boss-Killer',
+  'crowd-control': 'Crowd Control',
+  'crit-scaling': 'Crit Scaling',
+  'friendly-fire': 'Friendly Fire Risk',
+  'coop-strong': 'Co-Op Strong',
+};
+
+export function infusionTagLabels(locale: 'de' | 'en'): Record<InfusionTag, string> {
+  return locale === 'en' ? INFUSION_TAG_LABELS_EN : INFUSION_TAG_LABELS;
+}
+
 export const VERDICT_LABELS: Record<Verdict, string> = {
   top: 'S-Tier',
   situativ: 'Situativ',
   meiden: 'Meiden',
 };
+
+const VERDICT_LABELS_EN: Record<Verdict, string> = {
+  top: 'S-Tier',
+  situativ: 'Situational',
+  meiden: 'Avoid',
+};
+
+export function verdictLabels(locale: 'de' | 'en'): Record<Verdict, string> {
+  return locale === 'en' ? VERDICT_LABELS_EN : VERDICT_LABELS;
+}
 
 export const RISK_COLORS: Record<RiskLevel, string> = {
   1: '#22C55E',

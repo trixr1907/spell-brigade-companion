@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LayoutGrid, Search } from 'lucide-react';
+import { BridgeStatus } from './components/BridgeStatus';
 import { BuildPanel } from './components/BuildPanel';
 import { CommandPalette } from './components/CommandPalette';
 import { InfusionMatrix } from './components/InfusionMatrix';
@@ -14,6 +15,7 @@ import { getBuild } from './data/builds';
 import { REALMS } from './data/realms';
 import { COVENANTS } from './data/scrollsAndCovenants';
 import { WIZARDS } from './data/wizards';
+import { useBridge } from './hooks/useBridge';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { applyConfig, createInitialRun, rankBuilds, resetRun, selectBuild, toggle3, toggle4 } from './lib/runLogic';
 import type { ConfigPatch } from './lib/runLogic';
@@ -24,7 +26,7 @@ import type { MobileTab, SearchEntry, SlotKey, TrackedSlot } from './types';
 
 const COLUMN = 'contents hud:flex hud:min-h-0 hud:flex-col hud:gap-3 hud:overflow-y-auto hud:pr-1';
 const MAIN_HUD =
-  'hud-main grid min-w-0 flex-1 grid-cols-1 gap-3 p-3 hud:min-h-0 hud:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)] hud:overflow-hidden';
+  'hud-main grid min-w-0 flex-1 grid-cols-1 gap-3 p-3 hud:min-h-0 hud:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)] hud:overflow-hidden max-w-[2400px] mx-auto w-full';
 const MAIN_COMPACT = 'flex min-w-0 flex-1 flex-col gap-3 p-2';
 const HEADER_BTN =
   'inline-flex items-center gap-1 rounded border border-slate-line bg-slate-hud px-2 py-1 text-xs text-slate-300 transition-colors hover:border-slate-soft hover:text-white';
@@ -38,6 +40,7 @@ export default function App() {
   const [run, setRun] = useLocalStorage(STORAGE_KEYS.run, createInitialRun, sanitizeRun);
   const [ui, setUi] = useLocalStorage(STORAGE_KEYS.ui, () => DEFAULT_UI, sanitizeUi);
   const [user, setUser] = useLocalStorage(STORAGE_KEYS.user, () => DEFAULT_USER, sanitizeUser);
+  const bridge = useBridge();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
 
@@ -136,7 +139,7 @@ export default function App() {
 
   // Im Kompaktmodus bleibt der Komponentenbaum gleich, damit ProgressPanel das Log weiter mitliest.
   const compact = ui.viewMode === 'compact';
-  const vis = (tab: MobileTab) => (compact ? 'hidden' : ui.activeTab === tab ? 'min-w-0' : 'hidden min-w-0 hud:block');
+  const vis = (tab: MobileTab) => (compact ? 'hidden' : ui.activeTab === tab ? 'min-w-0 animate-panel-in' : 'hidden min-w-0 hud:block');
   const column = compact ? 'hidden' : COLUMN;
 
   const content = (
@@ -147,6 +150,7 @@ export default function App() {
       {compact ? (
         <header className="sticky top-0 z-30 flex shrink-0 items-center gap-2 border-b border-slate-line bg-obsidian/95 px-2 py-1.5 backdrop-blur">
           <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-300">Spellsight · Kompakt</span>
+          <BridgeStatus bridge={bridge} />
           <button type="button" className={HEADER_BTN} onClick={() => setPaletteOpen(true)} title="Suche (Strg+K oder /)">
             <Search className="h-3.5 w-3.5" aria-hidden />
             Suche
@@ -167,6 +171,7 @@ export default function App() {
           activeTab={ui.activeTab}
           onTab={setTab}
           onCompact={toggleViewMode}
+          bridge={bridge}
         />
       )}
 

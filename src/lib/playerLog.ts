@@ -68,9 +68,14 @@ export interface ProgressSnapshot {
   fileName: string;
   fileModified: number;
   importedAt: number;
+  /** Viele Zeilen gelesen, aber kein Rang-Block, Run oder Zauberer erkannt: wahrscheinlich ein neues Log-Format. */
+  formatUnknown: boolean;
 }
 
 const MAX_UNKNOWN_NAMES = 50;
+
+/** Ab so vielen nicht leeren Zeilen ohne ein erkanntes Muster meldet Spellsight ein unbekanntes Log-Format. */
+const FORMAT_CHECK_LINES = 2000;
 
 type RankBlock = Map<WizardId, { rank: number; progress: number }>;
 
@@ -117,12 +122,15 @@ export class ProgressTracker {
   private unknown = new Set<string>();
   private run: CurrentRun | null = null;
   private finishedRunsWithStores = 0;
+  private linesRead = 0;
+  private formatKnown = false;
 
   constructor(rules: ParserRules = DEFAULT_RULES) {
     this.parser = new LineParser(rules);
   }
 
   feed(line: string): LogEvent[] {
+    if (line.trim() !== '') this.linesRead++;
     return this.apply(this.parser.feed(line));
   }
 
@@ -138,6 +146,8 @@ export class ProgressTracker {
     this.unknown = new Set();
     this.run = null;
     this.finishedRunsWithStores = 0;
+    this.linesRead = 0;
+    this.formatKnown = false;
   }
 
   snapshot(fileName: string, fileModified: number): ProgressSnapshot {
@@ -182,12 +192,14 @@ export class ProgressTracker {
       lastWizardId,
       fileName,
       fileModified,
+      formatUnknown: this.linesRead >= FORMAT_CHECK_LINES && !this.formatKnown && pending.length === 0,
       importedAt: Date.now(),
     };
   }
 
   private apply(events: LogEvent[]): LogEvent[] {
     for (const event of events) {
+      if (event.type !== 'runEnding') this.formatKnown = true;
       switch (event.type) {
         case 'rankBlock':
           [this.last, this.prev] = advance(this.last, this.prev, toBlock(event.entries));
@@ -286,5 +298,6 @@ export function sanitizeSnapshot(raw: unknown): ProgressSnapshot | null {
     fileName: typeof raw.fileName === 'string' ? raw.fileName.slice(0, 260) : 'Player.log',
     fileModified: finite(raw.fileModified) ?? 0,
     importedAt: finite(raw.importedAt) ?? 0,
+    formatUnknown: raw.formatUnknown === true,
   };
 }

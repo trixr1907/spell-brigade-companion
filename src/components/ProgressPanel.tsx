@@ -158,7 +158,7 @@ function RecommendationsView({ items, wizards }: RecommendationsProps) {
   return (
     <div>
       <SectionTitle>Empfehlungen</SectionTitle>
-      <ul className="flex flex-col gap-1">
+      <ul className="stagger-in flex flex-col gap-1">
         {items.map((rec) => {
           const wizard = wizards.get(rec.wizardId);
           return (
@@ -189,7 +189,7 @@ function RecentRunsView({ runs, wizards }: RecentRunsProps) {
   return (
     <div>
       <SectionTitle>Letzte Runs</SectionTitle>
-      <ul className="flex flex-col gap-1">
+      <ul className="stagger-in flex flex-col gap-1">
         {runs.map((run) => {
           const shops = Object.values(run.stores).reduce((sum, n) => sum + n, 0);
           return (
@@ -604,7 +604,12 @@ export function ProgressPanel({ activeWizardId, onSelectWizard, compact = false 
               </p>
             ) : null}
 
-            {snapshot.unknownNames.length > 0 ? (
+            {snapshot.formatUnknown ? (
+  <p className="text-[11px] text-amber-300">
+    Log-Format unbekannt: Spellsight erkennt die Zeilen der Player.log nicht. Die angezeigten Werte können veraltet sein.
+  </p>
+) : null}
+{snapshot.unknownNames.length > 0 ? (
               <p className="text-[11px] text-amber-300">Unbekannte Zauberer im Log: {snapshot.unknownNames.join(', ')}</p>
             ) : null}
           </>

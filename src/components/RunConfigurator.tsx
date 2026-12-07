@@ -9,10 +9,12 @@ import { gameLabel } from '../lib/gameLabel';
 import { useNameStyle } from '../lib/nameStyle';
 import type { ConfigPatch } from '../lib/runLogic';
 import { AssetImage, assetUrl } from './AssetImage';
+import { BridgeStatus } from './BridgeStatus';
 import { SporeField } from './Ambient';
 import { GameName, Segmented } from './ui';
 import type { SegOption } from './ui';
 import { WizardPicker } from './WizardPicker';
+import type { BridgeState } from '../hooks/useBridge';
 import type { CovenantId, GameMode, HudDensity, MobileTab, Outfit, RunState } from '../types';
 
 const MODE_OPTIONS: readonly SegOption<GameMode>[] = [
@@ -45,9 +47,10 @@ interface Props {
   onCompact: () => void;
   activeTab: MobileTab;
   onTab: (tab: MobileTab) => void;
+  bridge: BridgeState;
 }
 
-export function RunConfigurator({ run, onConfig, onReset, density, onDensity, onOpenPalette, onCompact, activeTab, onTab }: Props) {
+export function RunConfigurator({ run, onConfig, onReset, density, onDensity, onOpenPalette, onCompact, activeTab, onTab, bridge }: Props) {
   const nameStyle = useNameStyle();
   const [showCovenants, setShowCovenants] = useState(run.covenants.length > 0);
   const [appVersion, setAppVersion] = useState<string | null>(null);
@@ -96,6 +99,7 @@ export function RunConfigurator({ run, onConfig, onReset, density, onDensity, on
               v{appVersion}
             </span>
           ) : null}
+          <BridgeStatus bridge={bridge} />
         </span>
 
         <WizardPicker value={run.wizardId} onChange={(wizardId) => onConfig({ wizardId })} />

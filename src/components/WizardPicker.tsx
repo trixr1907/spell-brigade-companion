@@ -141,7 +141,7 @@ export function WizardPicker({ value, onChange }: Props) {
                   >
                     <WizardAvatar wizard={wizard} size="sm" />
                     <span className="min-w-0">
-                      <span className="block truncate text-xs font-semibold text-slate-100">{wizard.name}</span>
+                      <span className="block truncate font-display text-xs font-semibold text-slate-100">{wizard.name}</span>
                       <span className="block truncate text-[10px] text-slate-500">
                         {spellLabel(wizard.standardSpell)} / {spellLabel(wizard.ascensionSpell)}
                       </span>

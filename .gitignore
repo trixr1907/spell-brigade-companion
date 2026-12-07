@@ -7,3 +7,7 @@ dist
 npm-debug.log*
 # Lokalisierungstabelle des Spiels: nur lokal zum Neuerzeugen von src/data/gameNamesDe.ts
 scripts/data/
+
+# BepInEx-Plugin Build-Artefakte
+plugin/**/bin/
+plugin/**/obj/

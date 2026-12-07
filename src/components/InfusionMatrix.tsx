@@ -5,7 +5,7 @@ import { ELEMENTS, ELEMENT_ORDER, combineElements } from '../data/infusions';
 import { BOSSES } from '../data/objectivesAndBosses';
 import { ARCHETYPE_LABELS, TIER_RANK } from '../lib/labels';
 import { ELEMENT_ICONS, ElementChip, GameName, InfusionName, InfusionTagBadge, Panel, SectionTitle, SourceBadge, TierBadge } from './ui';
-import { ELEMENT_TOKENS, accentStyle, pairTokens } from '../lib/elementTokens';
+import { ELEMENT_TOKENS, accentStyle, pairTokens, tokenForInfusion } from '../lib/elementTokens';
 import { spotlightMove } from '../lib/spotlight';
 import type { AdvancedInfusion, ElementId, GameMode } from '../types';
 
@@ -80,7 +80,7 @@ export function InfusionMatrix({ mode }: { mode: GameMode }) {
                       dimmed ? 'opacity-30' : ''
                     }`}
                     style={{
-                      ...accentStyle(pairTokens(row, col)),
+                      ...accentStyle(tokenForInfusion(infusion.id) ?? pairTokens(row, col)),
                       background: `linear-gradient(135deg, ${ELEMENTS[row].color}2E 50%, ${ELEMENTS[col].color}2E 50%)`,
                     }}
                   >

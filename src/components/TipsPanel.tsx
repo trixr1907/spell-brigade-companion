@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import type { Variants } from 'motion/react';
 import { Lightbulb, ShieldAlert } from 'lucide-react';
 import { getCovenant } from '../data/scrollsAndCovenants';
 import { TIP_CATEGORY_LABELS } from '../lib/labels';
@@ -12,6 +14,12 @@ const PRIORITY_COLORS: Record<1 | 2 | 3, string> = {
   1: '#EF4444',
   2: '#EAB308',
   3: '#64748B',
+};
+
+const STAGGER: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.04 } } };
+const FADE_UP: Variants = {
+  hidden: { opacity: 0, y: 8 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.22, ease: 'easeOut' } },
 };
 
 export function TipsPanel({ run }: { run: RunState }) {
@@ -65,24 +73,27 @@ export function TipsPanel({ run }: { run: RunState }) {
       {visible.length === 0 ? (
         <p className="text-xs text-slate-500">Keine passenden Tipps für diesen Run.</p>
       ) : (
-        <ul className="grid gap-1.5">
-          {visible.map((tip) => (
-            <li
-              key={tip.id}
-              className="rounded border border-l-4 border-slate-line bg-obsidian/60 px-2 py-1.5"
-              style={{ borderLeftColor: PRIORITY_COLORS[tip.priority] }}
-            >
+        <AnimatePresence mode="popLayout">
+          <motion.ul key={category} className="grid gap-1.5" variants={STAGGER} initial="hidden" animate="show">
+            {visible.map((tip) => (
+              <motion.li
+                key={tip.id}
+                variants={FADE_UP}
+                className="rounded border border-l-4 border-slate-line bg-obsidian/60 px-2 py-1.5"
+                style={{ borderLeftColor: PRIORITY_COLORS[tip.priority] }}
+              >
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                   {TIP_CATEGORY_LABELS[tip.category]}
                 </span>
-                <span className="text-xs font-semibold text-slate-100">{tip.titleDe}</span>
+                <span className="font-display text-xs font-semibold text-slate-100">{tip.titleDe}</span>
                 <SourceBadge source={tip.source} />
               </div>
               <p className="mt-0.5 text-xs text-slate-300">{tip.textDe}</p>
-            </li>
-          ))}
-        </ul>
+              </motion.li>
+            ))}
+          </motion.ul>
+        </AnimatePresence>
       )}
     </Panel>
   );

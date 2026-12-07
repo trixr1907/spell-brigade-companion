@@ -36,7 +36,7 @@ export function MapBossPanel({ realmId }: { realmId: RealmId }) {
       </Panel>
 
       <Panel title="Boss-Konter" icon={Skull}>
-        <div className="space-y-2">
+        <div className="stagger-in space-y-2">
           {BOSSES.map((boss) => (
             <article key={boss.id} className="rounded border border-slate-line bg-obsidian/60 p-2">
               <header className="flex flex-wrap items-center gap-1.5">
@@ -76,7 +76,7 @@ export function MapBossPanel({ realmId }: { realmId: RealmId }) {
       </Panel>
 
       <Panel title="Objective-Schnellhilfe" icon={Target}>
-        <div className="space-y-1">
+        <div className="stagger-in space-y-1">
           {OBJECTIVES.map((objective) => (
             <details key={objective.id} className="group rounded border border-slate-line bg-obsidian/60">
               <summary className="flex cursor-pointer items-center gap-1.5 px-2 py-1.5 text-xs">
