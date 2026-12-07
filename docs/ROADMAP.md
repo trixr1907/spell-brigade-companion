@@ -16,9 +16,11 @@ Ein neuer Schritt beginnt immer bei „Nächster Schritt“.
 | 3 | Tauri-2-Programm: Pfaderkennung, Tail, Rotation, SQLite | fertig (Test im laufenden Fenster steht aus) |
 | 4 | Kompaktfenster, Always-on-top, Tray, globale Hotkeys, Einrichtungsassistent | fertig bis auf den Test im laufenden Fenster |
 | 5 | Statistikseite, Prognosen, Empfehlungen mit Begründung | fertig, Test im Programm offen |
-| 6 | Installer über GitHub Releases, Auto-Update, CI | in Arbeit (CI, Release-Workflow, Auto-Update und GitHub-Secret fertig; erster Release offen) |
+| 6 | Installer über GitHub Releases, Auto-Update, CI | fertig bis auf den Auto-Update-Test (v0.1.1 veröffentlicht, Update von 0.1.0 auf 0.1.1 noch nicht geprüft) |
 
 ## Nächster Schritt
+
+Phase 6: Auto-Update prüfen. Auf dem PC mit der installierten 0.1.0 Spellsight starten. Das Programm sollte v0.1.1 laden, installieren und neu starten. Danach zeigt die Kopfzeile „v0.1.1“. Der Test steht aus und ist Ivos Aufgabe.
 
 Phase 4:
 1. Nur eine Instanz, Fensterposition und -größe speichern, Tray-Symbol mit „Immer im Vordergrund“, globales Tastenkürzel `Strg+Alt+S` (erledigt 2026-12-07, Test im Fenster steht aus).
@@ -59,6 +61,7 @@ Einschränkung: Die Suche lief über Schlüsselwörter. Zeilen ohne diese Wörte
 
 ## Protokoll
 
+- **2026-12-07:** Phase 6: Versionsanzeige „v<Version>“ in der Kopfzeile von `RunConfigurator` (Version über `getVersion()` aus Tauri, im Browser leer). Version in `package.json` und `tauri.conf.json` auf 0.1.1 gesetzt, auf `main` gepusht, Tag `v0.1.1` angelegt. CI, Deploy auf GitHub Pages und Release-Workflow liefen erfolgreich. Der Release-Entwurf enthielt `latest.json`, den NSIS-Installer, die MSI und die `.sig`-Dateien. Er wurde veröffentlicht und ist „Latest“. Offen: Update von 0.1.0 auf 0.1.1 auf Ivos PC prüfen.
 - **2026-12-07:** Phase 6: Secret `TAURI_SIGNING_PRIVATE_KEY` mit `gh secret set` direkt aus `%USERPROFILE%\.tauri\spellsight.key` im Repo `trixr1907/spell-brigade-companion` angelegt, `gh secret list` bestätigt es. Offen: Workflows committen und pushen, dann den ersten Release über einen Tag `v<Version>` auslösen und den Entwurf freigeben.
 - **2026-12-07:** Phase 6, Auto-Update: Schlüsselpaar ohne Passwort mit `tauri signer generate` erzeugt, abgelegt außerhalb des Projekts unter `%USERPROFILE%\.tauri\spellsight.key` (privat) und `spellsight.key.pub` (öffentlich). `tauri-plugin-updater` ist in `Cargo.toml` und `lib.rs` eingetragen. `tauri.conf.json` enthält den öffentlichen Schlüssel, `createUpdaterArtifacts: true` und als Update-Adresse `releases/latest/download/latest.json`; `installMode` ist `passive`. `src-tauri/src/update.rs` prüft nur im Release-Programm beim Start auf ein Update, installiert es und startet neu. `release.yml` liest `TAURI_SIGNING_PRIVATE_KEY` aus dem GitHub-Secret und setzt das Passwort leer. `cargo check --release` ohne Fehler, `cargo test` mit 9 bestandenen Tests. Offen: Secret `TAURI_SIGNING_PRIVATE_KEY` auf GitHub anlegen. Ein lokales `tauri build` braucht ab jetzt ebenfalls `TAURI_SIGNING_PRIVATE_KEY` als Umgebungsvariable, sonst bricht die Signierung ab.
 - **2026-12-07:** Phase 6: `.github/workflows/ci.yml` läuft bei Push auf `main`, bei Pull Requests und manuell. Der Job „web“ (Ubuntu) führt Typprüfung, Tests und Web-Build aus, der Job „desktop“ (Windows) Web-Build und `cargo test`. `.github/workflows/release.yml` startet bei Tags `v*`. Es prüft, ob der Tag zu den Versionen in `package.json` und `tauri.conf.json` passt, führt Typprüfung und Tests aus und baut dann mit `tauri-apps/tauri-action` den Windows-Installer als Release-Entwurf. `deploy.yml` für GitHub Pages bleibt unverändert. Lokal: `cargo test` mit 9 bestandenen Tests. Offen: Auto-Update (`tauri-plugin-updater`) braucht ein Schlüsselpaar aus `tauri signer generate`, den öffentlichen Schlüssel in `tauri.conf.json` und den privaten als GitHub-Secret `TAURI_SIGNING_PRIVATE_KEY`. Die Workflows laufen erst, wenn sie committet und gepusht sind.
