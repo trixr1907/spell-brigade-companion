@@ -4,6 +4,7 @@ import { ELEMENTS, combineElements } from '../data/infusions';
 import { SPELLS } from '../data/spells';
 import { SLOT_UNLOCKS } from '../lib/constants';
 import { gameLabel } from '../lib/gameLabel';
+import { useNameStyle } from '../lib/nameStyle';
 import { startSpellFor } from '../lib/runLogic';
 import { MAX_NOTES_LENGTH } from '../lib/storage';
 import { ElementPicker, InfusionName, Panel, SectionTitle } from './ui';
@@ -108,6 +109,7 @@ interface SlotCardProps {
 }
 
 function SlotCard({ label, startingLevel, tracked, planned, plannedSpell, onChange }: SlotCardProps) {
+  const nameStyle = useNameStyle();
   const improvised = plannedSpell !== null && tracked.spellId !== plannedSpell;
   const result =
     tracked.infusionLv7 && tracked.infusionLv14 ? combineElements(tracked.infusionLv7, tracked.infusionLv14) : null;
@@ -141,7 +143,7 @@ function SlotCard({ label, startingLevel, tracked, planned, plannedSpell, onChan
           <option value="">– kein Zauber –</option>
           {SORTED_SPELLS.map((spell) => (
             <option key={spell.id} value={spell.id}>
-              {gameLabel(spell.name)}
+              {gameLabel(spell.name, nameStyle)}
             </option>
           ))}
         </select>

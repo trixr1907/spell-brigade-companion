@@ -1,0 +1,27 @@
+{
+  "gameVersion": "1.0.2.16727",
+  "patterns": {
+    "rankLine": "^(\\w+) \\| Rank: (\\d+) \\| Progress to next rank: (\\d+(?:\\.\\d+)?)%$",
+    "storeLine": "^\\[StoreManager\\] (?:Starting StoreRpc for an?|Entering an?) (\\w+) Store\\b",
+    "runStartPrefix": "[PlayerRespawners] Initialized with",
+    "runEndingContains": "Not showing stores, run is ending!"
+  },
+  "wizardNames": {
+    "Reginald": "reginald",
+    "SunMage": "sun-mage",
+    "MoonMage": "moon-mage",
+    "StarMage": "star-mage",
+    "Ludwig": "ludwig",
+    "Smithy": "aldric",
+    "WizardKing": "wizard-king",
+    "KeyMage": "kavin",
+    "BirdMage": "maggie",
+    "Hatty": "hatti",
+    "VampireMage": "balthazar",
+    "FluteMage": "pipwick",
+    "PlantMage": "bryony",
+    "BellMage": "knelly",
+    "Campanelli": "campanelli"
+  },
+  "missingWizards": ["eugenie"]
+}

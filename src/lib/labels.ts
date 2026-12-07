@@ -57,6 +57,7 @@ export const SEARCH_KIND_LABELS: Record<SearchKind, string> = {
   realm: 'Realm',
   objective: 'Objective',
   build: 'Build',
+  command: 'Befehl',
 };
 
 export const BAN_PIN_LABELS: Record<BanPin, string> = {

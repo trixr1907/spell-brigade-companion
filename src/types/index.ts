@@ -1,5 +1,5 @@
 /**
- * Strikte Domänentypen für die Spell-Brigade-Companion-App.
+ * Strikte Domänentypen für Spellsight (Companion-App für The Spell Brigade).
  * Alle Spieldaten in src/data/ müssen diese Interfaces erfüllen.
  */
 
@@ -458,12 +458,22 @@ export interface RunState {
 
 export type HudDensity = 'standard' | 'ultra';
 
+/** `hud` zeigt alle Spalten, `compact` nur aktuellen Run, aktiven Zauberer und nächsten Rang. */
+export type ViewMode = 'hud' | 'compact';
+
 export type MobileTab = 'build' | 'infusions' | 'map' | 'tips';
 
 export interface UiSettings {
   density: HudDensity;
   activeTab: MobileTab;
+  viewMode: ViewMode;
+  /** false nur bei frischer Installation: Dann erscheint der Einrichtungsassistent. */
+  setupDone: boolean;
+  nameStyle: NameStyle;
 }
+
+/** `de` zeigt den deutschen Spielnamen mit englischem Original, `en` nur das englische Original. */
+export type NameStyle = 'de' | 'en';
 
 export interface UserData {
   favoriteBuildIds: readonly string[];
@@ -484,7 +494,8 @@ export type SearchKind =
   | 'boss'
   | 'realm'
   | 'objective'
-  | 'build';
+  | 'build'
+  | 'command';
 
 export interface SearchEntry {
   key: string;

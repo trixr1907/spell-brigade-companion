@@ -108,7 +108,7 @@ export function CommandPalette({ onClose, onPick }: Props) {
                         {SEARCH_KIND_LABELS[entry.kind]}
                       </span>
                       <GameName name={entry.title} className="text-sm font-semibold text-white" />
-                      <VerdictBadge verdict={entry.verdict} />
+                      {entry.kind === 'command' ? null : <VerdictBadge verdict={entry.verdict} />}
                       {selected ? <CornerDownLeft className="ml-auto h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden /> : null}
                     </span>
                     <span className="mt-0.5 block truncate text-[11px] text-slate-400">{entry.subtitleDe}</span>

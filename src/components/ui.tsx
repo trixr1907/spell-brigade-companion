@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Droplet, Flame, Moon, Snowflake, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { gameNameDe } from '../data/gameNamesDe';
+import { useNameStyle } from '../lib/nameStyle';
 import { ELEMENTS, ELEMENT_ORDER } from '../data/infusions';
 import { INFUSION_TAG_LABELS, RISK_COLORS, VERDICT_LABELS } from '../lib/constants';
 import { SOURCE_LABELS, VERDICT_COLORS } from '../lib/labels';
@@ -45,7 +46,8 @@ export function VerdictBadge({ verdict }: { verdict: Verdict }) {
 }
 
 export function OrigBadge({ children }: { children: ReactNode }) {
-  const de = typeof children === 'string' ? gameNameDe(children) : undefined;
+  const style = useNameStyle();
+  const de = style === 'de' && typeof children === 'string' ? gameNameDe(children) : undefined;
   return (
     <span
       className="orig-badge"
@@ -62,7 +64,8 @@ export function OrigBadge({ children }: { children: ReactNode }) {
  * Zeigt nur den Originalnamen, wenn das Spiel keinen abweichenden deutschen Namen kennt.
  */
 export function GameName({ name, className = '' }: { name: string; className?: string }) {
-  const de = gameNameDe(name);
+  const style = useNameStyle();
+  const de = style === 'de' ? gameNameDe(name) : undefined;
   return (
     <span className={`inline-flex min-w-0 items-baseline gap-1 ${className}`}>
       <span className="truncate">{de ?? name}</span>

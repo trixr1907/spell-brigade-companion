@@ -153,6 +153,44 @@ function buildIndex(): SearchEntry[] {
     });
   }
 
+  // Befehle der Oberfläche; App.tsx führt sie in onPick aus.
+  entries.push({
+    key: 'command:toggle-compact',
+    kind: 'command',
+    title: 'Kompaktmodus umschalten',
+    subtitleDe: 'Wechselt zwischen voller HUD-Ansicht und Kompaktmodus',
+    verdict: 'situativ',
+    tipDe: 'Kompakt zeigt nur aktuellen Run, aktiven Zauberer und nächsten Rang.',
+    keywords: ['Kompakt', 'Compact', 'HUD', 'Ansicht', 'Modus', 'Fenster'],
+  });
+  entries.push({
+    key: 'command:setup',
+    kind: 'command',
+    title: 'Einrichtung erneut öffnen',
+    subtitleDe: 'Zeigt den Einrichtungsassistenten vom ersten Start',
+    verdict: 'situativ',
+    tipDe: 'Prüft den Pfad zu Player.log und lässt dich die Ansicht wählen.',
+    keywords: ['Einrichtung', 'Setup', 'Assistent', 'Player.log', 'Log', 'Start'],
+  });
+  entries.push({
+    key: 'command:toggle-names',
+    kind: 'command',
+    title: 'Spielnamen umschalten',
+    subtitleDe: 'Wechselt zwischen deutschem Namen mit Original und nur englischem Original',
+    verdict: 'situativ',
+    tipDe: 'Die Suche findet Einträge weiterhin in beiden Sprachen.',
+    keywords: ['Sprache', 'Language', 'Deutsch', 'Englisch', 'Namen', 'Spielnamen'],
+  });
+  entries.push({
+    key: 'command:stats',
+    kind: 'command',
+    title: 'Statistik öffnen',
+    subtitleDe: 'Zeigt Runs, Zuwachs und Rang-Verlauf pro Zauberer',
+    verdict: 'situativ',
+    tipDe: 'Die Werte stammen aus dem gespeicherten Verlauf. Klick auf einen Namen zeigt den Rang-Verlauf.',
+    keywords: ['Statistik', 'Stats', 'Verlauf', 'History', 'Ränge', 'Rang', 'Auswertung'],
+  });
+
   return entries;
 }
 

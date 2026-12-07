@@ -3,21 +3,26 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Deutsche Second-Monitor-Companion-App für The Spell Brigade",
+  "description": "Spellsight – Second-Monitor-Companion für The Spell Brigade · developed by Ivo",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "audit": "esbuild scripts/audit.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/audit/audit.mjs && node node_modules/.cache/audit/audit.mjs",
+    "test": "esbuild tests/index.ts --bundle --platform=node --format=esm --loader:.log=text --log-level=warning --outfile=node_modules/.cache/test/index.mjs && node node_modules/.cache/test/index.mjs",
     "preview": "vite preview",
+    "tauri": "tauri",
     "gen:names": "node scripts/gen-names.mjs scripts/data/loc-de.json src/data/gameNamesDe.ts 1.0.2.16727"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^22.20.7",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

@@ -15,6 +15,7 @@ import type {
   TrackedSlot,
   UiSettings,
   UserData,
+  ViewMode,
 } from '../types';
 
 export const STORAGE_KEYS = {
@@ -23,7 +24,13 @@ export const STORAGE_KEYS = {
   user: 'sbc.user.v1',
 } as const;
 
-export const DEFAULT_UI: UiSettings = { density: 'standard', activeTab: 'build' };
+export const DEFAULT_UI: UiSettings = {
+  density: 'standard',
+  activeTab: 'build',
+  viewMode: 'hud',
+  setupDone: false,
+  nameStyle: 'de',
+};
 export const DEFAULT_USER: UserData = { favoriteBuildIds: [], notes: '' };
 
 const MAX_NOTES_LENGTH = 5000;
@@ -35,6 +42,8 @@ const SPELL_IDS = SPELLS.map((s) => s.id);
 const MODES: readonly GameMode[] = ['solo', 'coop'];
 const OUTFITS: readonly Outfit[] = ['standard', 'ascension'];
 const DENSITIES: readonly HudDensity[] = ['standard', 'ultra'];
+const VIEW_MODES: readonly ViewMode[] = ['hud', 'compact'];
+const NAME_STYLES: readonly UiSettings['nameStyle'][] = ['de', 'en'];
 const TABS: readonly MobileTab[] = ['build', 'infusions', 'map', 'tips'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -109,6 +118,10 @@ export function sanitizeUi(raw: unknown): UiSettings {
   return {
     density: pickOne(raw.density, DENSITIES, DEFAULT_UI.density),
     activeTab: pickOne(raw.activeTab, TABS, DEFAULT_UI.activeTab),
+    viewMode: pickOne(raw.viewMode, VIEW_MODES, DEFAULT_UI.viewMode),
+    // Ältere gespeicherte Einstellungen kennen den Wert nicht: Diese Nutzer sind schon eingerichtet.
+    setupDone: typeof raw.setupDone === 'boolean' ? raw.setupDone : true,
+    nameStyle: pickOne(raw.nameStyle, NAME_STYLES, DEFAULT_UI.nameStyle),
   };
 }
 

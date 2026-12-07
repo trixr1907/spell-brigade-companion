@@ -1,0 +1,19 @@
+Mono path[0] = 'C:/Games/TheSpellBrigade/TheSpellBrigade_Data/Managed'
+Initialize engine version: 6000.0.74f1 (0000000000)
+Reginald | Rank: 3 | Progress to next rank: 40%
+SunMage | Rank: 1 | Progress to next rank: 0%
+KeyMage | Rank: 4 | Progress to next rank: 90.5%
+UnloadTime: 1.234 ms
+[PlayerRespawners] Initialized with 1 spawn points
+[StoreManager] Entering a LevelUp Store
+[StoreManager] Entering a NewSpell Store
+Some unrelated line about audio
+[StoreManager] Entering a NewSpell Store
+[StoreManager] Entering an Infusion Store
+[StoreManager] Not showing stores, run is ending!
+Reginald | Rank: 3 | Progress to next rank: 40%
+SunMage | Rank: 1 | Progress to next rank: 0%
+NewMage | Rank: 1 | Progress to next rank: 0%
+KeyMage | Rank: 5 | Progress to next rank: 2.25%
+[PlayerRespawners] Initialized with 1 spawn points
+[StoreManager] Starting StoreRpc for an Artifact Store

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Crown, Maximize2, Minimize2, RotateCcw, Search, Shirt, ShieldAlert, User, Users } from 'lucide-react';
+import { Crown, Maximize2, Minimize2, RotateCcw, Search, Shirt, ShieldAlert, Shrink, User, Users } from 'lucide-react';
 import { REALMS, getRealm } from '../data/realms';
 import { STANDARD_COVENANTS, TRIAL_COVENANTS } from '../data/scrollsAndCovenants';
 import { gameLabel } from '../lib/gameLabel';
+import { useNameStyle } from '../lib/nameStyle';
 import type { ConfigPatch } from '../lib/runLogic';
 import { GameName, Segmented } from './ui';
 import type { SegOption } from './ui';
@@ -36,11 +37,13 @@ interface Props {
   density: HudDensity;
   onDensity: (density: HudDensity) => void;
   onOpenPalette: () => void;
+  onCompact: () => void;
   activeTab: MobileTab;
   onTab: (tab: MobileTab) => void;
 }
 
-export function RunConfigurator({ run, onConfig, onReset, density, onDensity, onOpenPalette, activeTab, onTab }: Props) {
+export function RunConfigurator({ run, onConfig, onReset, density, onDensity, onOpenPalette, onCompact, activeTab, onTab }: Props) {
+  const nameStyle = useNameStyle();
   const [showCovenants, setShowCovenants] = useState(run.covenants.length > 0);
   const realm = getRealm(run.realmId);
 
@@ -58,7 +61,10 @@ export function RunConfigurator({ run, onConfig, onReset, density, onDensity, on
   return (
     <header className="sticky top-0 z-30 shrink-0 border-b border-slate-line bg-obsidian/95 backdrop-blur">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-        <span className="mr-1 hidden font-mono text-[11px] font-bold tracking-widest text-el-ice sm:inline">SPELL·HUD</span>
+        <span className="mr-1 hidden items-baseline gap-1.5 sm:inline-flex" title="Spellsight · developed by Ivo">
+          <span className="font-mono text-[11px] font-bold tracking-widest text-el-ice">SPELLSIGHT</span>
+          <span className="hidden text-[10px] text-slate-500 lg:inline">developed by Ivo</span>
+        </span>
 
         <WizardPicker value={run.wizardId} onChange={(wizardId) => onConfig({ wizardId })} />
 
@@ -94,7 +100,7 @@ export function RunConfigurator({ run, onConfig, onReset, density, onDensity, on
           >
             {REALMS.map((r) => (
               <option key={r.id} value={r.id} className="bg-slate-hud">
-                {gameLabel(r.name)}
+                {gameLabel(r.name, nameStyle)}
               </option>
             ))}
           </select>
@@ -128,6 +134,15 @@ export function RunConfigurator({ run, onConfig, onReset, density, onDensity, on
           >
             {density === 'ultra' ? <Maximize2 className="h-3.5 w-3.5" aria-hidden /> : <Minimize2 className="h-3.5 w-3.5" aria-hidden />}
             {density === 'ultra' ? 'Ultra-Kompakt' : 'Standard'}
+          </button>
+          <button
+            type="button"
+            className={BTN}
+            onClick={onCompact}
+            title="Kompaktmodus: nur aktueller Run, aktiver Zauberer und nächster Rang"
+          >
+            <Shrink className="h-3.5 w-3.5" aria-hidden />
+            Kompakt
           </button>
           <button
             type="button"
