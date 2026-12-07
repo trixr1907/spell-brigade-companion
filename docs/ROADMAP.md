@@ -16,18 +16,18 @@ Ein neuer Schritt beginnt immer bei „Nächster Schritt“.
 | 3 | Tauri-2-Programm: Pfaderkennung, Tail, Rotation, SQLite | fertig (Test im laufenden Fenster steht aus) |
 | 4 | Kompaktfenster, Always-on-top, Tray, globale Hotkeys, Einrichtungsassistent | fertig bis auf den Test im laufenden Fenster |
 | 5 | Statistikseite, Prognosen, Empfehlungen mit Begründung | fertig, Test im Programm offen |
-| 6 | Installer über GitHub Releases, Auto-Update, CI | fertig bis auf den Auto-Update-Test (v0.1.1 veröffentlicht, Update von 0.1.0 auf 0.1.1 noch nicht geprüft) |
+| 6 | Installer über GitHub Releases, Auto-Update, CI | erledigt (2026-12-07, Update von 0.1.0 auf 0.1.1 durch Ivo bestätigt) |
 
 ## Nächster Schritt
 
-Phase 6: Auto-Update prüfen. Auf dem PC mit der installierten 0.1.0 Spellsight starten. Das Programm sollte v0.1.1 laden, installieren und neu starten. Danach zeigt die Kopfzeile „v0.1.1“. Der Test steht aus und ist Ivos Aufgabe.
+Alle Phasen 0 bis 6 sind abgeschlossen. Ivo hat am 2026-12-07 das Auto-Update und die Tests im laufenden Fenster bestätigt. Der nächste Punkt ist offen und braucht eine Entscheidung von Ivo.
 
 Phase 4:
 1. Nur eine Instanz, Fensterposition und -größe speichern, Tray-Symbol mit „Immer im Vordergrund“, globales Tastenkürzel `Strg+Alt+S` (erledigt 2026-12-07, Test im Fenster steht aus).
 2. Kompaktmodus in der Oberfläche: aktueller Run, aktiver Zauberer, nächster Rang. Umschalten per Tray und Command Palette (erledigt 2026-12-07 über Tray, Knopf „Kompakt“, „HUD-Ansicht“ und den Befehl „Kompaktmodus umschalten“ in der Command Palette. Test im Fenster steht aus).
 3. Optionaler Autostart (`tauri-plugin-autostart`), schaltbar im Tray (erledigt 2026-12-07, Test im Fenster steht aus).
 4. Einrichtungsassistent beim ersten Start: Log gefunden, Sprache, Fenstermodus (erledigt 2026-12-07 mit drei Schritten: „Player.log“, „Spielnamen“ und „Ansicht“. Test im Fenster steht aus).
-5. Test im laufenden Fenster für Phase 3 und 4 durch Ivo.
+5. Test im laufenden Fenster für Phase 3 und 4 durch Ivo: bestanden (2026-12-07).
 
 ## Phase 0 · Ergebnisse
 
@@ -61,6 +61,7 @@ Einschränkung: Die Suche lief über Schlüsselwörter. Zeilen ohne diese Wörte
 
 ## Protokoll
 
+- **2026-12-07:** Ivo hat bestätigt, dass das Auto-Update von 0.1.0 auf 0.1.1 funktioniert und die Tests im laufenden Fenster (Phasen 3 bis 5) bestanden sind. Phase 6 ist damit abgeschlossen.
 - **2026-12-07:** Phase 6: Versionsanzeige „v<Version>“ in der Kopfzeile von `RunConfigurator` (Version über `getVersion()` aus Tauri, im Browser leer). Version in `package.json` und `tauri.conf.json` auf 0.1.1 gesetzt, auf `main` gepusht, Tag `v0.1.1` angelegt. CI, Deploy auf GitHub Pages und Release-Workflow liefen erfolgreich. Der Release-Entwurf enthielt `latest.json`, den NSIS-Installer, die MSI und die `.sig`-Dateien. Er wurde veröffentlicht und ist „Latest“. Offen: Update von 0.1.0 auf 0.1.1 auf Ivos PC prüfen.
 - **2026-12-07:** Phase 6: Secret `TAURI_SIGNING_PRIVATE_KEY` mit `gh secret set` direkt aus `%USERPROFILE%\.tauri\spellsight.key` im Repo `trixr1907/spell-brigade-companion` angelegt, `gh secret list` bestätigt es. Offen: Workflows committen und pushen, dann den ersten Release über einen Tag `v<Version>` auslösen und den Entwurf freigeben.
 - **2026-12-07:** Phase 6, Auto-Update: Schlüsselpaar ohne Passwort mit `tauri signer generate` erzeugt, abgelegt außerhalb des Projekts unter `%USERPROFILE%\.tauri\spellsight.key` (privat) und `spellsight.key.pub` (öffentlich). `tauri-plugin-updater` ist in `Cargo.toml` und `lib.rs` eingetragen. `tauri.conf.json` enthält den öffentlichen Schlüssel, `createUpdaterArtifacts: true` und als Update-Adresse `releases/latest/download/latest.json`; `installMode` ist `passive`. `src-tauri/src/update.rs` prüft nur im Release-Programm beim Start auf ein Update, installiert es und startet neu. `release.yml` liest `TAURI_SIGNING_PRIVATE_KEY` aus dem GitHub-Secret und setzt das Passwort leer. `cargo check --release` ohne Fehler, `cargo test` mit 9 bestandenen Tests. Offen: Secret `TAURI_SIGNING_PRIVATE_KEY` auf GitHub anlegen. Ein lokales `tauri build` braucht ab jetzt ebenfalls `TAURI_SIGNING_PRIVATE_KEY` als Umgebungsvariable, sonst bricht die Signierung ab.
