@@ -9,7 +9,7 @@ namespace SpellSightBridge;
 
 public sealed class BridgeClient : IDisposable
 {
-    private const string ServerUri = "ws://127.0.0.1:19789";
+    private const string ServerUri = "ws://127.0.0.1:19420/ws";
     private const int ReconnectDelayMs = 3000;
     private const int SendPollMs = 50;
 

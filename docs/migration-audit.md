@@ -85,7 +85,7 @@ Tech-Stack laut `package.json` (Version 0.2.0): React 18, Vite 5, Tailwind 3, `m
 
 ## Entscheidungspunkte
 
-1. **Port-Konflikt:** Die Spezifikation nennt `ws://127.0.0.1:19420/ws`. Der bestehende Code nutzt `19789` in `bridge.rs` und `BridgeClient.cs`. Mein Vorschlag: auf `19420` umstellen, beide Seiten gemeinsam ändern und im Protokoll festhalten. Bitte bestätigen.
+1. **Port-Konflikt (entschieden):** Port ist `19420`, Pfad `/ws`. Das Cockpit (`bridge.rs`) ist WebSocket-Client mit `connect_async` und Exponential-Backoff (0,5 s bis 10 s). Plugin und Mock-Server sind Server auf `ws://127.0.0.1:19420/ws`.
 2. **Test-Framework:** Die Spezifikation nennt Vitest. Das Projekt nutzt einen eigenen TAP-Runner. Mein Vorschlag: bei dem bestehenden Runner bleiben und die Engine-Tests dort ergänzen. Das vermeidet eine zweite Test-Infrastruktur.
 3. **Interop-Symbole:** Die Interop-DLLs sind vorhanden. Die Symbolliste folgt in Phase 1. Bis dahin ist keine Aussage über Klassen oder Felder verifiziert.
 
