@@ -234,7 +234,7 @@ async function main() {
 
     for (const reducedMotion of ['no-preference', 'reduce']) {
       for (const vp of VIEWPORTS) {
-        if (reducedMotion === 'reduce' && vp.name !== 'desktop' && vp.name !== 'mobile') continue;
+        if (reducedMotion === 'reduce' && !['mobile', 'tablet', 'desktop', 'ultrawide'].includes(vp.name)) continue;
         const context = await browser.newContext({
           viewport: { width: vp.width, height: vp.height },
           isMobile: vp.isMobile,
