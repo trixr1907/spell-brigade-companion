@@ -11,3 +11,7 @@ scripts/data/
 # BepInEx-Plugin Build-Artefakte
 plugin/**/bin/
 plugin/**/obj/
+
+# Build-Artefakte des Interop-Inspektionswerkzeugs
+tools/**/bin/
+tools/**/obj/
