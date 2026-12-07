@@ -251,7 +251,8 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`.
 - Enum `StatType : System.Enum` (verifiziert, Literale aus der Ausgabe): `Damage = 0`, `Range = 1`, `FireRate = 2`, `Speed = 3`, `LifeTime = 4`, `DamageTickRate = 5`, `Size = 6`, `MovementSpeed = 7`, `MaxHealth = 8`, `Luck = 9`, `XPGain = 10`, `PickupRadius = 11`, `CriticalChance = 12`, `CriticalDamage = 13`, `Armor = 14`, `Dodge = 15`, `HealthRegeneration = 16`, `Rerolls = 17`, `ReviveSpeed = 18`, `Revives = 19`, `Projectiles = 20`, `HealOnDodge = 22`, `HealOnLevelUp = 23`, `DropChance = 24`, `TerrainSpeedMultiplier = 25`, `HitboxSizeMultiplier = 26`, `ElementWeaknessMultiplier = 27`, `ElementStrengthMultiplier = 30`, `HealingMultiplier = 33`, `XPGainOnDamageTaken = 34`, `HealthPotionAmountMultiplier = 35`, `ReviveZoneSize = 36`, `GoldGain = 37`, `HealthPercentageOnRevive = 38`, `Bans = 39`, `Pins = 40`.
 - Die Werte 21, 28, 29, 31 und 32 erscheinen in der Ausgabe nicht. Sie bleiben **offen**, bis sie gelesen sind.
 - Enum `RunState : System.Enum` (verifiziert): `IsSuccessful = 0`, `IsFailure = 1`, `IsAbandoned = 2`.
-- Enum `World` und Enum `Difficulty`: Literale **offen**. Beide Namen kommen in `Runtime.dll` nicht als Typ vor und werden in den übrigen Interop-Assemblies gesucht.
+- Enum `World : System.Enum` (verifiziert, Quelle `Networking.Shared.dll`): `VerdantMeadows = 0`, `CrystalFrostlands = 1`, `ScorchedAbyss = 2`, `AstralPlanes = 3`.
+- Enum `Difficulty : System.Enum` (verifiziert, Quelle `Networking.Shared.dll`): `Normal = 0`, `Hard = 1`, `Nightmare = 2`.
 
 ## Offene Punkte (nicht implementieren, bevor sie gelesen sind)
 
