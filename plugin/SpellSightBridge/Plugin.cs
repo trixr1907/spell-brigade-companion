@@ -13,7 +13,7 @@ public class Plugin : BasePlugin
     public const string NAME = "SpellSight Bridge";
     public const string VERSION = "1.0.0";
 
-    internal static new ManualLogSource Log = null!;
+    internal static new ManualLogSource Log = null;
 
     public override void Load()
     {
@@ -23,7 +23,7 @@ public class Plugin : BasePlugin
         ClassInjector.RegisterTypeInIl2Cpp<Poller>();
 
         var go = new GameObject("SpellSightBridge_Poller");
-        Object.DontDestroyOnLoad(go);
+        UnityEngine.Object.DontDestroyOnLoad(go);
         go.hideFlags = HideFlags.HideAndDontSave;
         go.AddComponent<Poller>();
 

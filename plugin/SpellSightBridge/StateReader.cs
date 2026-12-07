@@ -28,7 +28,7 @@ public sealed class StateReader
         "ReviveManager",
     };
 
-    private readonly Dictionary<string, Type?> _typeCache = new();
+    private readonly Dictionary<string, Type> _typeCache = new();
 
     // ----------------------------------------------------------------
     // Discovery
@@ -120,7 +120,7 @@ public sealed class StateReader
     // Statuslesen
     // ----------------------------------------------------------------
 
-    public string? ReadJson()
+    public string ReadJson()
     {
         var state = new GameState();
 
@@ -186,18 +186,18 @@ public sealed class StateReader
     // Instanz-Suche
     // ----------------------------------------------------------------
 
-    private object? GetInstance(string typeName)
+    private object GetInstance(string typeName)
     {
         var type = GetType(typeName);
         if (type == null) return null;
         return FindStaticInstance(type);
     }
 
-    private Type? GetType(string name)
+    private Type GetType(string name)
     {
         if (_typeCache.TryGetValue(name, out var cached)) return cached;
 
-        Type? found = null;
+        Type found = null;
         foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
         {
             found = asm.GetType(name, throwOnError: false);
@@ -207,7 +207,7 @@ public sealed class StateReader
         return found;
     }
 
-    private static object? FindStaticInstance(Type type)
+    private static object FindStaticInstance(Type type)
     {
         string[] propNames = { "Instance", "instance", "Singleton", "singleton" };
         foreach (var propName in propNames)
@@ -294,7 +294,7 @@ public sealed class StateReader
         return null;
     }
 
-    private static string? ReadString(object obj, params string[] names)
+    private static string ReadString(object obj, params string[] names)
     {
         var type = obj.GetType();
         foreach (var name in names)

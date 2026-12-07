@@ -14,8 +14,8 @@ public sealed class BridgeClient : IDisposable
     private const int SendPollMs = 50;
 
     private readonly ConcurrentQueue<string> _queue = new();
-    private CancellationTokenSource? _cts;
-    private Task? _task;
+    private CancellationTokenSource _cts;
+    private Task _task;
 
     public void Send(string json)
     {
@@ -46,7 +46,7 @@ public sealed class BridgeClient : IDisposable
     {
         while (!ct.IsCancellationRequested)
         {
-            ClientWebSocket? ws = null;
+            ClientWebSocket ws = null;
             try
             {
                 ws = new ClientWebSocket();

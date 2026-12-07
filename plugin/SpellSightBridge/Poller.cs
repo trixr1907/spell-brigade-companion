@@ -5,10 +5,10 @@ namespace SpellSightBridge;
 
 public class Poller : MonoBehaviour
 {
-    private static Poller? _instance;
+    private static Poller _instance;
 
-    private BridgeClient? _client;
-    private StateReader? _reader;
+    private BridgeClient _client;
+    private StateReader _reader;
     private float _timer;
     private int _lastHash;
 
