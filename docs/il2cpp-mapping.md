@@ -203,12 +203,14 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`,
   - `void OnHealthChanged(float currentHealth, float maxHealth)` (Callback, nur Signatur gelesen)
 - `BossPhase : NetworkBehaviour`
   - `float HealthThresholdForTransition { get; }`, `float healthThresholdForTransition { get; set; }`
-  - `BossPhaseState state { get; set; }` (Enum-Werte **offen**)
+  - `BossPhaseState state { get; set; }`, Enum `BossPhaseState : System.Enum` (nur `int value__` gelesen). Die Literalwerte sind **offen**, weil das Werkzeug sie nicht ausgibt.
 - `PartyLevelManager : NetworkSingleton<PartyLevelManager>`
   - `int level { get; set; }`, `NetworkVariable<float> currentExperience { get; set; }`
   - `int GetLevel()`, `float GetGatheredExperience()`
   - `Action OnLevelUp { get; set; }`, `Action<PartyLevelState> OnExperienceChanged { get; set; }`
-- `PartyLevelState : ValueType`: Felder **offen** (nur `BoxIl2CppObject()` gelesen).
+- `PartyLevelState : ValueType` (Struct, verifiziert)
+  - `float CurrentExperience`, `float RequiredExperience`, `int Level` (Felder)
+  - `Il2CppSystem.Object BoxIl2CppObject()`
 - `ReviveManager : NetworkSingleton<ReviveManager>`
   - Bereits oben verifiziert. Zusätzlich bestätigt: `int CalculateTotalRevives()`, `bool RevivesLeft()`, `void UseRevive()`, `static bool AtLeastOnePlayerIsAlive()`.
   - `NetworkVariable<int> CurrentRevives` ist als Typ bestätigt. Die Bedeutung (Anzahl Revive-Cores) bleibt **offen**.
@@ -223,7 +225,11 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`,
   - `Action<int> OnCycleStarted { get; set; }`, `Action<float> OnRunProgressed { get; set; }`
   - Nur Lesezugriff. Methoden, die den Spielzustand ändern, werden nicht gehookt.
 - `GameplayEndManager : NetworkSingleton<GameplayEndManager>`
-  - Verifiziert sind die Felder `OnRunHasEnded`, `OnSetRunRecord`, `HostEndedRunMessage`, `clientIdsWhoQuit`, `localPlayer`, `gameplayPlayerManager`. Ihre Signaturen sind **offen**.
+  - `Action<RunRecord> OnSetRunRecord`, `Action OnRunHasEnded`, `string MainMenu`, `string HostEndedRunMessage` (je `{ get; set; }`)
+  - `List<ulong> clientIdsWhoQuit { get; set; }`, `bool IsEndingRun { get; }`, `bool runWasCompletedSuccessfully { get; set; }`
+  - `void HandleEnd(RunEndReason runEndReason)`, `void HandleEndBossDefeated()`, `void HandleEndAllPlayersDied()`, `void HandleEndHostQuit()`, `void HandleEndDisconnect()`
+  - `void SetRunRecord(RunRecord runRecord)`, `void ReturnToMainMenu()`, `static bool AreAnyPlayersRespawning()`
+  - Datenquelle für Run-Ende und Todesursache (`RunEndReason`), nur Lesezugriff. Die Rolle von `RunRecord` als Quelle für Debrief-Daten ist **offen**, bis `RunRecord` gelesen ist.
 
 Weiterhin **offen**: Mana-Gain-Leader, Scroll-/Potion-/Magnet-Positionen, Arena-Geometrie, Soft-Cap-Werte, DPS-Formeln, Friendly-Fire-Flag pro Ereignis, Status-Timer.
 
