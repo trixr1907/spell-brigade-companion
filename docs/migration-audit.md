@@ -1,0 +1,89 @@
+# Migrationsaudit: spell-brigade-companion → Live-Telemetry-Cockpit
+
+Stand: Branch `feat/live-telemetry-best-of-breed`, Arbeitsbaum sauber (`git status --porcelain` leer).
+
+## Ausgangsbefund (verifiziert)
+
+| Prüfung | Ergebnis |
+|---|---|
+| `npm run typecheck` (tsc App + tsconfig.test.json) | ohne Fehler |
+| `npm run build` (tsc + vite build) | erfolgreich, 2088 Module, JS 485,67 kB |
+| `npm test` (esbuild + Node-TAP-Runner) | 49 von 49 bestanden, 0 Fehler |
+
+Tech-Stack laut `package.json` (Version 0.2.0): React 18, Vite 5, Tailwind 3, `motion`, `lucide-react`, Tauri 2 (`@tauri-apps/api`), TypeScript 5.6. Der Test-Runner ist kein Vitest, sondern ein eigener TAP-Runner über esbuild.
+
+## Spielinstallation (verifiziert)
+
+- Spielordner: `C:\Users\Ivo\Downloads\ABDM\Compressed\The.Spell.Brigade.v1.0.2.16727-OFME\The Spell Brigade\`
+- Dieser Ordner liegt nicht in der Steam-Bibliothek. In `steamapps\common` gibt es keinen Eintrag „The Spell Brigade“.
+- `BepInEx\` enthält `cache`, `config`, `core`, `interop`, `patchers`, `plugins`, `unity-libs`, `ErrorLog.log`, `LogOutput.log`. Das Spiel lief also schon mit BepInEx.
+- `BepInEx\interop\` ist vorhanden. Die Liste ist im Ausgabe-Log gekürzt. Bestätigt sind `Assembly-CSharp.dll` (28160 Byte) und `Il2Cppmscorlib.dll`. Die vollständige Liste und die Symbole kommen in Phase 1.
+
+## Migrationstabelle
+
+### KEEP (1:1 übernehmen)
+
+| Pfad | Begründung |
+|---|---|
+| `src/components/` (ui.tsx, Ambient.tsx, Crest.tsx, AssetImage.tsx, CommandPalette.tsx, WizardPicker.tsx, SetupWizard.tsx, StatsDialog.tsx, TipsPanel.tsx, ProgressPanel.tsx, RunConfigurator.tsx, BuildPanel.tsx, MapBossPanel.tsx) | Bestehende visuelle Identität und UI-Bausteine. Keine Änderung vor Phase 4. |
+| `src/data/` (spells.ts, wizards.ts, realms.ts, augmentations.ts, scrollsAndCovenants.ts, objectivesAndBosses.ts, builds.ts, tips.ts, gameNamesDe.ts) | Datenbestand. Vor der Nutzung in der Rechen-Engine gegen `docs/il2cpp-mapping.md` prüfen, nicht löschen. |
+| `src/data/gameNamesDe.ts` und Script `gen:names` | Generierte Lokalisierung. Bleibt erhalten. |
+| `src/lib/runLogic.ts`, `labels.ts`, `elementTokens.ts`, `forecast.ts`, `gameLabel.ts`, `nameStyle.ts`, `search.ts`, `spotlight.ts`, `storage.ts`, `exportImport.ts`, `constants.ts` | Lauflogik, Prognose und Namens-Darstellung, durch 49 Tests abgesichert. |
+| `src/lib/playerLog.ts` und `src/store/recorder.ts`, `history.ts`, `historyStore.ts`, `indexedDbHistory.ts`, `tauriHistory.ts` | Bestehende Log-Auswertung und Run-Historie. Basis für die Debrief-Ansicht in Phase 5. |
+| `src-tauri/src/tail.rs`, `history.rs`, `window.rs`, `update.rs` | Fenster-, Tray-, Update- und Log-Tail-Logik. Die Log-Auswertung bleibt als Quelle für den Modus `REPLAY` erhalten. |
+| `src-tauri/src/lib.rs` (Single-Instance, Window-State, Autostart, Updater) | Desktop-Shell. Unverändert. |
+| `tests/` (alle `*.test.ts`, `index.ts`, `fixtures/`) | Bestehende Test-Suite (49 Tests). Muss nach jedem Meilenstein grün bleiben. |
+| `docs/KONZEPT.md`, `docs/ROADMAP.md` | Bestehende Konzeptdokumente. Ergänzen, nicht ersetzen. |
+| `public/favicon.svg`, `.github/workflows/` | Assets und CI. |
+
+### UPGRADE (erweitern oder entkoppeln)
+
+| Pfad | Änderung |
+|---|---|
+| `src/hooks/useBridge.ts` | Liefert derzeit nur `connected`, `gameState`, `lastUpdate`. Erweitern um Verbindungsstatus `LIVE` / `REPLAY` / `MANUAL` / `WAITING FOR GAME`, Auto-Reconnect-Anzeige und Behandlung der neuen Nachrichtentypen. |
+| `src/types/bridge.ts` | Enthält `PluginGameState`, `PluginSpell`, `PluginElement`. Ergänzen um `hello`, `tick_delta`, `combat_event`, `draft_state`, `run_lifecycle`, sobald `protocol/schema.json` steht. |
+| `src/components/BridgeStatus.tsx` | Zeigt aktuell „Plugin nicht verbunden / Verbunden / Live · Lv N“. Auf die vier Modi umstellen. |
+| `src/App.tsx` | Modusweiche für Context-Morphing (`COMBAT` / `DRAFT` / `PREP_DEBRIEF`) ergänzen. Bestehende Ansichten bleiben über den manuellen Modus erreichbar. |
+| `src/components/LiveRunTracker.tsx` | Heute log-basiert. Um Live-Quelle erweitern, Log-Pfad bleibt Fallback. |
+| `src/components/InfusionMatrix.tsx`, `src/data/infusions.ts` | Gegen die verifizierten Infusions-Regeln aus Phase 1 prüfen und anpassen. Keine Werte ohne Ground-Truth ändern. |
+| `src/lib/runLogic.ts` | Um Rechen-Engine (additiv vs. multiplikativ, Soft-Caps) erweitern, ohne bestehende Funktionen zu ändern. |
+| `src/components/MapBossPanel.tsx`, `src/data/objectivesAndBosses.ts` | Anbindung an `hello.map` und Boss-Events. |
+| `src/store/` | Adapter-Schicht zwischen Live-Events, Log-Quelle und manueller Eingabe. |
+| `src-tauri/src/bridge.rs` | Nimmt Verbindungen an und gibt `State { data }` als JSON weiter. Auf neue Nachrichtentypen erweitern. Port-Konflikt siehe unten. |
+
+### REPLACE (sauber ablösen)
+
+| Pfad | Begründung |
+|---|---|
+| `plugin/SpellSightBridge/StateReader.cs` | Liest per Reflection über eine feste Liste von Managern (`RunManager`, `GameplayPlayerManager`, `PhaseManager`, `StoreManager` u. a.). Das ist die fragile Variante: Typnamen sind nicht verifiziert, und ein Vollscan alle 0,5 s verletzt das Budget von 0,5 ms. Ersetzt durch Harmony-Postfix-Hooks und Main-Thread-Sampler mit DTO-Kopie nach Phase 1. Gelesene Teile bleiben als Referenz, bis die Hooks stehen. |
+| `plugin/SpellSightBridge/Poller.cs` | Lauf per `MonoBehaviour.Update` mit Timer 0,5 s und Hash-Vergleich auf den JSON-String. Ersetzt durch den Sampler-Tick mit Delta-Encoder und Ereignis-Hooks. |
+| `plugin/SpellSightBridge/Protocol.cs` | Nachrichtentyp `state` mit vollem Zustand. Ersetzt durch versioniertes Schema (`hello`, `state_snapshot`, `tick_delta`, `combat_event`, `draft_state`, `run_lifecycle`). |
+| Port `19789` in `bridge.rs` und `BridgeClient.cs` | Spezifikation verlangt `ws://127.0.0.1:19420/ws`. Siehe Entscheidungspunkt 1. |
+
+### ADD (neu ergänzen)
+
+| Pfad | Inhalt |
+|---|---|
+| `plugin/` (BepInEx 6 IL2CPP, HarmonyX) | Read-Only-Hooks, Main-Thread-Sampler, `ConcurrentQueue`, WebSocket-Server, Delta-Encoder, optionaler JSONL-Recorder. Die bestehende Projektdatei nutzt `Il2Cpp`-Konstruktor (`IntPtr`) und ist damit ein Hinweis auf IL2CPP. Der Build ist noch nicht verifiziert. |
+| `protocol/schema.json` und TS-/C#-Typen | Versioniertes Protokoll. |
+| `docs/il2cpp-mapping.md` | Nur verifizierte Symbole mit Signatur. Ist in Phase 1 zu erstellen. |
+| `tools/inspect-interop/` | Reflection- oder Mono.Cecil-Skript für die Interop-DLLs. |
+| `tools/mock-server/` | Szenarien `combat`, `draft_normal`, `draft_infusion`, `coop_friendly_fire`, `boss_and_debrief`. |
+| Canvas-Radar (`src/components/TacticalRadar.tsx`, Name vorläufig) | 60 FPS, Interpolation zwischen 10-Hz-Ticks. |
+| Rechen-Engine (`src/lib/engine/`) | DPS, Soft-Caps, Infusions-Kompass. Mit Unit-Tests. |
+| SQLite-Historie | Keine SQLite-Anbindung erkennbar. Die Historie läuft über IndexedDB, localStorage und `tauriHistory.ts`. SQLite ist neu, bestehende Historie wird per Migration übernommen. |
+| `rules/achievements.json` | Erweiterbare Quest- und Achievement-Regeln. |
+| `scripts/install-plugin.ps1`, `scripts/dev.ps1` | Install- und Dev-Skripte. Es gibt bereits `scripts/inspect-assembly.ps1` und `scripts/audit.ts`, diese bleiben erhalten. |
+
+## Entscheidungspunkte
+
+1. **Port-Konflikt:** Die Spezifikation nennt `ws://127.0.0.1:19420/ws`. Der bestehende Code nutzt `19789` in `bridge.rs` und `BridgeClient.cs`. Mein Vorschlag: auf `19420` umstellen, beide Seiten gemeinsam ändern und im Protokoll festhalten. Bitte bestätigen.
+2. **Test-Framework:** Die Spezifikation nennt Vitest. Das Projekt nutzt einen eigenen TAP-Runner. Mein Vorschlag: bei dem bestehenden Runner bleiben und die Engine-Tests dort ergänzen. Das vermeidet eine zweite Test-Infrastruktur.
+3. **Interop-Symbole:** Die Interop-DLLs sind vorhanden. Die Symbolliste folgt in Phase 1. Bis dahin ist keine Aussage über Klassen oder Felder verifiziert.
+
+## Gate 0
+
+- Audit liegt vor (diese Datei).
+- Bestehender Build läuft grün (typecheck, build, 49 Tests).
+- Feature-Branch ist aktiv.
+- Offene Punkte: Entscheidungspunkte 1 und 2.
