@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spellsight.local/protocol/v1/schema.json",
+  "title": "SpellSight Live Protocol v1",
+  "description": "Nachrichten vom Read-Only-Sensor (Plugin oder Mock-Server) an das Cockpit. Transport: WebSocket ws://127.0.0.1:19420/ws, eine JSON-Nachricht pro Textframe. Datenpunkte, die laut docs/il2cpp-mapping.md offen, host-only oder nicht lesbar sind, werden als Unavailable-Objekt gesendet und nie geschätzt. Client-IDs sind Dezimalstrings, weil ulong die sichere Ganzzahlgrenze von JavaScript überschreitet.",
+  "oneOf": [
+    { "$ref": "#/$defs/Hello" },
+    { "$ref": "#/$defs/StateSnapshot" },
+    { "$ref": "#/$defs/TickDelta" },
+    { "$ref": "#/$defs/CombatEvent" },
+    { "$ref": "#/$defs/DraftState" },
+    { "$ref": "#/$defs/RunLifecycle" }
+  ],
+  "$defs": {
+    "Unavailable": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["unavailable", "host-only"] }
+      },
+      "additionalProperties": false
+    },
+    "ClientId": { "type": "string", "pattern": "^[0-9]+$" },
+    "Vec2": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "MaybeVec2": { "oneOf": [{ "$ref": "#/$defs/Vec2" }, { "$ref": "#/$defs/Unavailable" }] },
+    "MaybeBool": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/Unavailable" }] },
+    "MaybeString": { "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/Unavailable" }] },
+    "MaybeInt": { "oneOf": [{ "type": "integer" }, { "$ref": "#/$defs/Unavailable" }] },
+    "MaybeNumber": { "oneOf": [{ "type": "number" }, { "$ref": "#/$defs/Unavailable" }] },
+    "ElementType": {
+      "enum": [
+        "None", "Fire", "FireDouble", "Lightning", "LightningDouble", "FireLightning",
+        "Acid", "AcidDouble", "AcidFire", "AcidLightning", "Ice", "IceDouble",
+        "FireIce", "AcidIce", "IceLightning", "Dark", "DarkDouble", "DarkFire",
+        "DarkLightning", "AcidDark", "DarkIce"
+      ]
+    },
+    "SpellType": {
+      "enum": [
+        "Orb", "Boomerang", "EnergyZone", "Laser", "Proximity", "Shotgun", "Rifle",
+        "Smg", "Trail", "BombLauncher", "FallingStar", "Mine", "Fence", "Beam",
+        "Arrow", "Plant", "Summon", "Slash", "Meteor", "Book", "Bell"
+      ]
+    },
+    "MaybeSpellType": { "oneOf": [{ "$ref": "#/$defs/SpellType" }, { "$ref": "#/$defs/Unavailable" }] },
+    "MaybeElementType": { "oneOf": [{ "$ref": "#/$defs/ElementType" }, { "$ref": "#/$defs/Unavailable" }] },
+    "PlayerStatus": { "enum": ["Down", "Alive", "Respawning"] },
+    "StoreGenerationType": { "enum": ["Improvement", "NewSpell", "Infusion", "Variant", "Artifact"] },
+    "RunEndReason": { "enum": ["HostQuit", "Disconnect", "AllPlayersDied", "BossDefeated"] },
+    "RunState": { "enum": ["IsSuccessful", "IsFailure", "IsAbandoned"] },
+    "Source": {
+      "description": "Herkunft des Streams. Nur 'game' enthält echte Spieldaten.",
+      "enum": ["game", "mock", "replay"]
+    },
+    "Capabilities": {
+      "description": "Je Datenbereich: ob der Sensor ihn liefert. Das Cockpit blendet nicht verfügbare Module aus, statt Werte zu erfinden.",
+      "type": "object",
+      "propertyNames": {
+        "enum": ["players", "spells", "combatEvents", "friendlyFire", "draft", "entities", "bosses", "objectives", "challenges", "statusTimers", "arena"]
+      },
+      "additionalProperties": { "enum": ["available", "unavailable", "host-only"] }
+    },
+    "SpellState": {
+      "type": "object",
+      "required": ["spell", "element", "level", "infusions", "totalDamage", "dps"],
+      "properties": {
+        "spell": { "$ref": "#/$defs/MaybeSpellType" },
+        "element": { "$ref": "#/$defs/ElementType" },
+        "level": { "type": "integer", "minimum": 0 },
+        "infusions": { "type": "integer", "minimum": 0 },
+        "totalDamage": { "type": "number", "minimum": 0 },
+        "dps": { "type": "number", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "PlayerState": {
+      "type": "object",
+      "required": ["id", "name", "status"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ClientId" },
+        "name": { "type": "string" },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "status": { "$ref": "#/$defs/PlayerStatus" },
+        "revivesPerformed": { "type": "integer", "minimum": 0 },
+        "pos": { "$ref": "#/$defs/MaybeVec2" },
+        "spells": { "type": "array", "items": { "$ref": "#/$defs/SpellState" } }
+      },
+      "additionalProperties": false
+    },
+    "PlayerPatch": {
+      "description": "Teilaktualisierung eines Spielers. Fehlende Felder bleiben unverändert. 'spells' ersetzt die Liste komplett.",
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/ClientId" },
+        "name": { "type": "string" },
+        "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "status": { "$ref": "#/$defs/PlayerStatus" },
+        "revivesPerformed": { "type": "integer", "minimum": 0 },
+        "pos": { "$ref": "#/$defs/MaybeVec2" },
+        "spells": { "type": "array", "items": { "$ref": "#/$defs/SpellState" } }
+      },
+      "additionalProperties": false
+    },
+    "Entity": {
+      "description": "Radar-Objekt. Nur senden, wenn Capabilities.entities 'available' ist.",
+      "type": "object",
+      "required": ["id", "kind", "pos"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "enum": ["scroll", "potion", "magnet", "artifact", "boss", "objective", "revive_core", "friendly_fire_zone"] },
+        "pos": { "$ref": "#/$defs/Vec2" },
+        "radius": { "type": "number", "minimum": 0 },
+        "hpFraction": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "Hello": {
+      "type": "object",
+      "required": ["v", "type", "seq", "t", "data"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "hello" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "t": { "type": "number", "minimum": 0 },
+        "data": {
+          "type": "object",
+          "required": ["protocolVersion", "pluginVersion", "gameVersion", "source", "isHost", "map", "wizard", "capabilities"],
+          "properties": {
+            "protocolVersion": { "const": 1 },
+            "pluginVersion": { "type": "string" },
+            "gameVersion": { "type": "string" },
+            "source": { "$ref": "#/$defs/Source" },
+            "isHost": { "$ref": "#/$defs/MaybeBool" },
+            "map": { "$ref": "#/$defs/MaybeString" },
+            "wizard": { "$ref": "#/$defs/MaybeString" },
+            "capabilities": { "$ref": "#/$defs/Capabilities" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "StateSnapshot": {
+      "type": "object",
+      "required": ["v", "type", "seq", "t", "data"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "state_snapshot" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "t": { "type": "number", "minimum": 0 },
+        "data": {
+          "type": "object",
+          "required": ["runActive", "wave", "partyLevel", "players", "entities"],
+          "properties": {
+            "runActive": { "type": "boolean" },
+            "wave": { "$ref": "#/$defs/MaybeInt" },
+            "partyLevel": { "$ref": "#/$defs/MaybeInt" },
+            "experience": { "$ref": "#/$defs/MaybeNumber" },
+            "players": { "type": "array", "items": { "$ref": "#/$defs/PlayerState" } },
+            "entities": { "type": "array", "items": { "$ref": "#/$defs/Entity" } }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "TickDelta": {
+      "type": "object",
+      "required": ["v", "type", "seq", "t", "data"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "tick_delta" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "t": { "type": "number", "minimum": 0 },
+        "data": {
+          "type": "object",
+          "properties": {
+            "wave": { "$ref": "#/$defs/MaybeInt" },
+            "partyLevel": { "$ref": "#/$defs/MaybeInt" },
+            "experience": { "$ref": "#/$defs/MaybeNumber" },
+            "players": { "type": "array", "items": { "$ref": "#/$defs/PlayerPatch" } },
+            "playersRemoved": { "type": "array", "items": { "$ref": "#/$defs/ClientId" } },
+            "entitiesUpserted": { "type": "array", "items": { "$ref": "#/$defs/Entity" } },
+            "entitiesRemoved": { "type": "array", "items": { "type": "string" } }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "CombatEvent": {
+      "type": "object",
+      "required": ["v", "type", "seq", "t", "data"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "combat_event" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "t": { "type": "number", "minimum": 0 },
+        "data": {
+          "type": "object",
+          "required": ["kind", "sourceId", "amount", "isCrit", "isDot", "isBoss", "isFriendlyFire"],
+          "properties": {
+            "kind": { "enum": ["damage", "friendly_fire", "heal", "kill", "death", "revive"] },
+            "sourceId": { "$ref": "#/$defs/ClientId" },
+            "targetId": { "$ref": "#/$defs/ClientId" },
+            "targetType": { "$ref": "#/$defs/MaybeString" },
+            "spell": { "$ref": "#/$defs/MaybeSpellType" },
+            "element": { "$ref": "#/$defs/MaybeElementType" },
+            "amount": { "type": "number", "minimum": 0 },
+            "isCrit": { "type": "boolean" },
+            "isDot": { "$ref": "#/$defs/MaybeBool" },
+            "isBoss": { "$ref": "#/$defs/MaybeBool" },
+            "isFriendlyFire": { "$ref": "#/$defs/MaybeBool" },
+            "pos": { "$ref": "#/$defs/MaybeVec2" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "DraftOffer": {
+      "type": "object",
+      "required": ["index", "generationType", "titleEntry", "descriptionEntry"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "generationType": { "$ref": "#/$defs/StoreGenerationType" },
+        "titleEntry": { "type": "string" },
+        "descriptionEntry": { "type": "string" },
+        "spell": { "$ref": "#/$defs/MaybeSpellType" },
+        "element": { "$ref": "#/$defs/MaybeElementType" }
+      },
+      "additionalProperties": false
+    },
+    "DraftState": {
+      "type": "object",
+      "required": ["v", "type", "seq", "t", "data"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "draft_state" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "t": { "type": "number", "minimum": 0 },
+        "data": {
+          "type": "object",
+          "required": ["open", "storeType", "offers", "rerollsLeft", "playersLeftToChoose", "chosenIndex"],
+          "properties": {
+            "open": { "type": "boolean" },
+            "storeType": { "oneOf": [{ "$ref": "#/$defs/StoreGenerationType" }, { "$ref": "#/$defs/Unavailable" }] },
+            "offers": { "type": "array", "items": { "$ref": "#/$defs/DraftOffer" } },
+            "rerollsLeft": { "$ref": "#/$defs/MaybeInt" },
+            "playersLeftToChoose": { "$ref": "#/$defs/MaybeInt" },
+            "chosenIndex": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "RunLifecycle": {
+      "type": "object",
+      "required": ["v", "type", "seq", "t", "data"],
+      "properties": {
+        "v": { "const": 1 },
+        "type": { "const": "run_lifecycle" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "t": { "type": "number", "minimum": 0 },
+        "data": {
+          "type": "object",
+          "required": ["event"],
+          "properties": {
+            "event": { "enum": ["run_start", "wave_start", "boss_spawn", "boss_defeated", "run_end"] },
+            "wave": { "type": "integer", "minimum": 0 },
+            "endReason": { "$ref": "#/$defs/RunEndReason" },
+            "runState": { "$ref": "#/$defs/RunState" },
+            "map": { "$ref": "#/$defs/MaybeString" },
+            "wizard": { "$ref": "#/$defs/MaybeString" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

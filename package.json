@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "audit": "esbuild scripts/audit.ts --bundle --platform=node --format=esm --log-level=warning --outfile=node_modules/.cache/audit/audit.mjs && node node_modules/.cache/audit/audit.mjs",
     "test": "esbuild tests/index.ts --bundle --platform=node --format=esm --loader:.log=text --log-level=warning --outfile=node_modules/.cache/test/index.mjs && node node_modules/.cache/test/index.mjs",
+    "check:protocol": "node tools/check-protocol.mjs",
+    "mock:smoke": "node tools/mock-server/smoke.mjs",
     "preview": "vite preview",
     "tauri": "tauri",
     "gen:names": "node scripts/gen-names.mjs scripts/data/loc-de.json src/data/gameNamesDe.ts 1.0.2.16727"

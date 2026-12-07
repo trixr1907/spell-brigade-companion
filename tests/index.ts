@@ -9,3 +9,4 @@ import './gameLabel.test';
 import './recommendations.test';
 import './stats.test';
 import './formatCheck.test';
+import './liveStore.test';
