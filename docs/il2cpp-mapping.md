@@ -1,0 +1,148 @@
+# IL2CPP-Mapping: The Spell Brigade (verifiziert)
+
+Quelle: `BepInEx/interop/Runtime.dll` der lokal installierten Version
+`v1.0.2.16727`, ausgelesen mit `tools/inspect-interop/`. Jedes Symbol unten
+stammt aus einer Ausgabe dieses Werkzeugs. Nichts ist geschätzt.
+
+Legende:
+- **verifiziert**: Name und Signatur wurden ausgelesen.
+- **offen**: Der Datenpunkt fehlt oder die Ausgabe war abgeschnitten. Er wird nicht
+  implementiert, bevor er nachgelesen ist.
+- **host-only**: Der Wert existiert nur auf dem Host. Clients erhalten ihn nicht.
+- **unavailable**: Der Wert ist aus dem Interop-Code nicht lesbar.
+
+## Enums
+
+| Typ | Werte (verifiziert) |
+|---|---|
+| `ElementType` | None=0, Fire=1, FireDouble=2, Lightning=3, LightningDouble=4, FireLightning=5, Acid=6, AcidDouble=7, AcidFire=8, AcidLightning=9, Ice=10, IceDouble=11, FireIce=12, AcidIce=13, IceLightning=14, Dark=15, DarkDouble=16, DarkFire=17, DarkLightning=18, AcidDark=19, DarkIce=20 |
+| `PlayerStatus` | Down=0, Alive=1, Respawning=2 |
+| `RunEndReason` | HostQuit=0, Disconnect=1, AllPlayersDied=2, BossDefeated=3 |
+| `RunState` | IsSuccessful=0, IsFailure=1, IsAbandoned=2 |
+| `StoreGenerationType` | Improvement=0, NewSpell=1, Infusion=2, Variant=3, Artifact=4 |
+| `ImprovementType` | CharacterImprovement=0, SpellImprovement=1, SpellInfusion=2, SpellVariant=3 |
+| `HealthDepletionState` | Active=0, Pending=1, Depleted=2 |
+| `StatModifiersType` | Static=0, Starting=1 |
+| `FinalUpgradeType` | ReviveSpeed=0 … FireRate=19 (20 Werte, vollständig ausgelesen) |
+| `SpellType` | Orb=0, Boomerang=1, EnergyZone=2, Laser=3, Proximity=4, Shotgun=5, Rifle=6, Smg=7, Trail=8, BombLauncher=9, FallingStar=10, Mine=11, Fence=12, Beam=13, Arrow=14, Plant=15, Summon=16, Slash=17, Meteor=18, Book=19, Bell=20 |
+| `SpellTargetType` | Werte bis mindestens 55 (0–55), u. a. Gegnertypen wie Crabling, FleshCrab, Snipjaw, Crablodon, Spitter; Bosse/Magier wie Reginald, WizardKing, Ludwig, Hydra, Hoarder. Vollständige Liste ist **offen**. Belegt sind nur: Crabling=2, FleshCrab=3, Snipjaw=5, Crablodon=9, Spitter=10, Reginald=31, Ludwig=35, WizardKing=38, Hydra=47, HydraHealer=49, SpitterSpread=52, Hoarder=55. |
+| `StatType` | Damage=0, Range=1, FireRate=2, Speed=3, LifeTime=4, DamageTickRate=5, Size=6, MovementSpeed=7, MaxHealth=8, Luck=9, XPGain=10, PickupRadius=11, CriticalChance=12, CriticalDamage=13, Armor=14, Dodge=15, HealthRegeneration=16, Rerolls=17, ReviveSpeed=18, Revives=19, Projectiles=20, HealOnDodge=22, HealOnLevelUp=23, DropChance=24, TerrainSpeedMultiplier=25, HitboxSizeMultiplier=26, ElementWeaknessMultiplier=27, ElementStrengthMultiplier=30, HealingMultiplier=33, XPGainOnDamageTaken=34, HealthPotionAmountMultiplier=35, ReviveZoneSize=36, GoldGain=37, HealthPercentageOnRevive=38, Bans=39, Pins=40. Die Werte 21, 28, 29, 31 und 32 kommen in keiner gespeicherten Ausgabe vor und bleiben **offen**. |
+| `GameplayStatType` | DamageTaken=0, Deaths=1, TeammateDamageDealt=2, EnemyDamageDealt=3, TeammateKills=4, EnemyKills=5, TeammatesRevived=6, RevivesUsed=7, SpellImprovements=8, SpellInfusions=9, ExperienceCollected=10, ObjectiveContribution=11, HealingDone=12 (vollständig) |
+
+## Schaden & Kampfereignisse
+
+- `DamageInfo : Il2CppSystem.Object`
+  - `ElementType Element { get; set; }`
+  - `float Damage { get; set; }`
+  - `Nullable<Vector3> Direction { get; set; }`
+  - `float EffectiveDamageDone { get; set; }`
+  - `bool IsFromEnemy()`
+- `PlayerDamageInfo : DamageInfo`
+  - `float CriticalChance`, `float CriticalDamage`
+  - `ulong OwnerClientId { get; }`
+- `PlayerSpellDamageInfo : PlayerDamageInfo`
+  - `SpellType Spell { get; }`
+  - `float HealingMultiplier { get; set; }`
+  - `Guid SpellId { get; set; }`
+- `PlayerExplosionDamageInfo : ExplosionDamageInfo` (`ulong OwnerClientId { get; }`)
+- `DamageDealtEventArgs : LocalEventArgs`
+  - `SpellTargetType SpellTargetType { get; }`
+  - `PlayerDamageInfo PlayerDamageInfo { get; }`
+  - `float DamageDealt { get; }`
+  - `float CurrentHealth { get; }`
+  - `bool HitIsCritical { get; }`
+- `OnEnemyDamageDealtEventData`: `ulong DamageSourceClientId { get; }`, `float Damage { get; }`
+- `OnTeammateDamageDealtEventData`: `ulong DamageSourceClientId { get; }`, `float Damage { get; }`
+- `FriendlyFireDamageTakenEventArgs : LocalEventArgs`
+  - `bool WillHealBecauseOfVariant { get; set; }` (verifiziert; zugehöriger Variant-Wert `SpellVariant.FriendlyFireHealsInstead = 5`)
+- `HealthContainer : NetworkBehaviour`
+  - `float OneShotDamage { get; set; }`
+  - `Action<HealthContainer> OnAnyHealthDepleted { get; set; }`
+  - weitere Events und Felder **offen** (Ausgabe abgeschnitten)
+
+Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
+`isFriendlyFire` pro Ereignis gesetzt wird, ist **offen**.
+
+## Spieler
+
+- `GameplayPlayer : NetworkBehaviour`
+  - `PlayerHealthContainer HealthContainer { get; }`
+  - `SpellTarget SpellTarget { get; }`
+  - `PlayerMotor PlayerMotor { get; }`
+  - Events: `OnSpawned`, `OnLocalSpawned`, `OnDespawned`, `OnLocalDespawned` (je `Action<GameplayPlayer>`)
+- `GameplayPlayerIdentity : NetworkBehaviour`
+  - `NetworkVariable<PlayerStatus> Status { get; set; }`
+  - `PlayerStats stats { get; set; }`, `SpellEquipper spellEquipper { get; set; }`
+  - `string displayName { get; set; }`, `Color PlayerColor { get; set; }`
+  - `int RevivesPerformed { get; set; }`
+  - `CharacterResource Character { get; set; }`
+  - `ulong OwnerClientId { get; }` (explizite Interface-Implementierung `IGameplayPlayerIdentity`)
+  - `Action<PlayerStatus> OnStateChanged`, `Action<GameplayPlayerIdentity> OnPartyPlayerAdded / OnPartyPlayerRemoved`
+- `GameplayPlayerManager`
+  - `List<GameplayPlayerIdentity> Identities { get; }`
+  - `IGameplayPlayerIdentity LocalIdentity { get; }`
+  - `List<GameplayPlayer> TargetablePlayers { get; }`, `List<GameplayPlayer> AlivePlayers { get; }`
+  - `List<PlayerGhost> PlayerGhosts { get; }`, `List<PlayerRespawner> PlayerRespawners { get; }`
+- `SpellEquipper : NetworkBehaviour`
+  - `Action<SpellType> OnSpellEquipped { get; set; }`
+  - `PlayerStats stats { get; set; }`
+  - `void EquipSpell(SpellType spell)`
+- Host/Client-Erkennung: **offen**. `NetworkManager`-Zugriff wurde noch nicht inspiziert.
+
+## Spell-Werte
+
+- `SpellAttributes : Il2CppSystem.Object`
+  - `int Level`, `ElementType Element`, `int AmountOfInfusions`
+  - `float TotalPerformedDamage`, `float StartTime`, `float TotalTime { get; }`, `float Dps { get; }`
+  - `float GetValue(StatType statType)`
+  - `void AddPerformedDamage(float performedDamage)`
+- `SpellImprovementsTracker`: `int spellImprovements`, `float GetStatValue()`, `GameplayStatType GetStatType()`
+- `SpellInfusionsTracker : Il2CppSystem.Object`: `int spellInfusions { get; set; }`, `ulong trackerClientId { get; set; }`, `float GetStatValue()`, `GameplayStatType GetStatType()`, `void OnSpellInfused(OnSpellInfusedEventData eventData)`
+- DPS-Formel, Soft-Caps und additive/multiplikative Regeln: **offen**. Sie kommen aus dem Code (`SpellAttributes.GetValue`, `StatCalculationType`) und sind noch nicht gelesen.
+
+## Run, Level, Store, Challenges
+
+- `RunManager : NetworkSingleton<RunManager>`
+  - `NetworkVariable<int> CurrentWave`, `NetworkVariable<int> CycleNumber`
+  - `Action<int> OnCycleStarted`
+  - Weitere Mitglieder **offen** (Ausgabe abgeschnitten)
+- `PartyLevelManager : NetworkSingleton<PartyLevelManager>`
+  - `int level { get; set; }`, `NetworkVariable<float> currentExperience`
+  - `Action OnLevelUp`, `Action<PartyLevelState> OnExperienceChanged`
+- `StoreManager : NetworkSingleton<StoreManager>`
+  - `Action OnEnterStore`, `Action OnExitStore`, `Action OnStoreNotRerolled`
+  - `IEnumerator EnterSequenceWithExplicitStoreItems(StoreGenerationType storeType, List<StoreItem> storeItems)`
+  - `bool HasPlayersLeftToChoose()`, `int GetPlayersLeftToChooseCount()`, `bool IsPlayerLeftToChoose(ulong clientId)`
+  - `IReroller GetReroller()`, `void UseReroll()`
+  - Die Store-Auswahl-Mitglieder (Draft-Zustand, angebotene Karten) sind nur teilweise gelesen. **Offen:** welche Felder die angebotenen Items enthalten.
+- `StoreItem`
+  - `string TitleEntry`, `string DescriptionEntry`, `int BanCost`, `int PinCost` (je `get`)
+  - `bool IsEquivalentIgnoringRarity(StoreItem)`, `bool CanBeBanned()`, `bool CanBePinned()`
+- Untertypen: `ArtifactItem`, `CharacterImprovementItem` (`float statLimitForOffer`), `SpellImprovementItem` (`SpellConfiguration Configuration`), `SpellInfusionData` (`ElementType Element`, `SpellConfiguration Configuration`)
+- `ChallengeManager : Il2CppSystem.Object`
+  - `Action<ChallengeId> OnChallengeCompleted`
+  - `Dictionary<ChallengeId, ChallengeProgress> ProgressForChallenges`
+  - `bool IsCompleted(ChallengeId challenge)`, `float GetProgress(ChallengeId challenge)`
+
+## Revive
+
+- `IReviveManager`, `NullReviveManager` (Typnamen verifiziert)
+- Revive-Felder, Revive-Zonen und Revive-Zählung: **offen**. `GameplayPlayerIdentity.RevivesPerformed` ist verifiziert, die Revive-Cores aber noch nicht.
+- `CharacterStatsData` (ScriptableObject) hat `int Revives`, `float HealthPercentageOnRevive`, `float ReviveZoneSize`.
+
+## Offene Punkte (nicht implementieren, bevor sie gelesen sind)
+
+| Datenpunkt | Status |
+|---|---|
+| Mana-Gain-Leader | offen. Typ oder Feld nicht gefunden. |
+| Scrolls, Potions, Magnete, Artefakte offscreen (Positionen) | offen. Die Typnamen existieren (`MagnetPickup`, `FloatableMagnet`, `HealthPotionCollectedEventArgs`), die Felder nicht. |
+| Arena-Geometrie | offen |
+| Objectives, Boss-HP | offen. `Objective`, `EndBossObjective`, `HuntTargetObjective` existieren. Felder nicht gelesen. |
+| Trial Covenants, Wizard, Map | offen. `CharacterId` existiert. Die übrigen Typen nicht gelesen. |
+| Host-Erkennung (`isHost`) | offen |
+| Soft-Cap-Werte, DPS-Formeln | offen |
+| Friendly-Fire-Flag pro Ereignis | offen |
+| Status-Timer | offen |
+| Quest-/Achievement-Fortschritt | offen. `ChallengeManager.ProgressForChallenges` ist verifiziert, die Zuordnung zu Quests noch nicht. |
+
+Nicht verfügbare Werte melden die Plugin-Nachrichten als `unavailable` bzw. `host-only`. Es gibt keine Schätzungen und keine Fallback-Werte.
