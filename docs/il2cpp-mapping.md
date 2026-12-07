@@ -101,7 +101,16 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
   - `void AddPerformedDamage(float performedDamage)`
 - `SpellImprovementsTracker`: `int spellImprovements`, `float GetStatValue()`, `GameplayStatType GetStatType()`
 - `SpellInfusionsTracker : Il2CppSystem.Object`: `int spellInfusions { get; set; }`, `ulong trackerClientId { get; set; }`, `float GetStatValue()`, `GameplayStatType GetStatType()`, `void OnSpellInfused(OnSpellInfusedEventData eventData)`
-- DPS-Formel, Soft-Caps und additive/multiplikative Regeln: **offen**. Sie kommen aus dem Code (`SpellAttributes.GetValue`, `StatCalculationType`) und sind noch nicht gelesen.
+- Diminishing Returns (verifiziert über `Runtime.dll`, Klasse `CharacterRankProgression : Il2CppSystem.Object`):
+  - `float DiminishingReturnsThreshold { get; set; }`
+  - `float DiminishingReturnsMinimumMultiplier { get; set; }`
+  - `float DiminishingReturnsMaximumMultiplier { get; set; }`
+  - `float DiminishingReturnsDecayFactor { get; set; }`
+  - `float CalculateDiminishingReturnsMultiplier(float minutesPlayed)`
+  - Die Formel im Methodenkörper ist **unavailable**: Die Interop-Stubs enthalten keinen Körper.
+  - Die Konfigurationswerte (Threshold, Min/Max, DecayFactor) sind **unavailable**: UnityPy kann die MonoBehaviour-Typetrees nicht lesen (`Expected to read 72 bytes, but only read 44 bytes`).
+  - Ob diese Funktion dem Soft-Cap einzelner Stats entspricht, ist **offen**. Die Namen stammen aus `global-metadata.dat`, die Zuordnung ist nicht belegt.
+- DPS-Formel und additive/multiplikative Regeln: **offen**. Sie kommen aus `SpellAttributes.GetValue` und `StatCalculationType`. Die Methodenkörper sind in den Stubs nicht enthalten.
 
 ## Run, Level, Store, Challenges
 
