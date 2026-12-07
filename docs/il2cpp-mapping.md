@@ -157,6 +157,14 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
   - `void ProcessMessage(EquipSpellMessage message)`
   - RPCs (nicht für Lesezugriffe nutzen): `SendMessageToServerRpc(EquipSpellMessage)`, `SendMessageToClientsRpc(EquipSpellMessage)`
 
+### Spell-Attribute und Schadensberechnung (verifiziert, `SpellAttributes : Il2CppSystem.Object`)
+- Eigenschaften: `int Level`, `ElementType Element`, `int AmountOfInfusions`, `float TotalPerformedDamage`, `float StartTime`, `float TotalTime { get; }`, `float Dps { get; }`, `List<Stat> stats { get; set; }`
+- Statisch: `float BaseSpellCriticalChance { get; set; }`, `float BaseSpellCriticalDamage { get; set; }`
+- Methoden: `StatCalculationType GetStatCalculationType(SpellType spell, StatType stat)`, `void AddImprovement(StatModifier modifier)`, `float GetValue(StatType statType)`, `float GetValueWithExtraModifiers(StatType statType, Stat characterStat)`, `float GetDisplayValue(StatType statType)`, `float GetDisplayValueWithExtraModifiers(StatType statType, Stat characterStat)`, `float GetSumOfNonStartingModifiers(StatType statType)`, `void AddPerformedDamage(float performedDamage)`, `void SetElement(ElementType element)`
+- `StatCalculationType` ist ein Enum (verifiziert): `PercentAdd = 0`, `Flat = 1`, `PercentAddLogarithmic = 2`.
+  Welcher Stat welchen Typ nutzt, ist **offen**. Die Zuordnung steht in `GetStatCalculationType(SpellType, StatType)`, dessen Code noch nicht gelesen wurde.
+- Soft-Cap-Werte und die Formeln in `GetValue` sind **offen**. Die Methoden existieren, ihr Code wurde nicht gelesen.
+
 ### Run-Zustand (verifiziert, `RunManager`)
 - `float get_currentRunTimeInSeconds()`, `float get_currentCycleTimeInSeconds()`, `bool get_runHasStarted()`
 - `float get_currentProgress()`, `int get_highestStrongerEnemiesCurseStacks()`
