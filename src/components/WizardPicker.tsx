@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
+import { motion } from 'motion/react';
 import { getSpell } from '../data/spells';
 import { WIZARDS, getWizard } from '../data/wizards';
 import { gameLabel } from '../lib/gameLabel';
 import { normalize } from '../lib/search';
+import { AssetImage, assetUrl } from './AssetImage';
+import { Crest } from './Crest';
 import type { SpellId, Wizard, WizardId } from '../types';
 
 function initials(name: string): string {
@@ -19,16 +22,16 @@ function spellLabel(id: SpellId | null): string {
   return id ? getSpell(id).name : '–';
 }
 
+/** Zauberer-Porträt aus public/assets/wizards/<id>.webp; ohne Bild erscheint ein Wappen in der Zauberer-Farbe. */
 export function WizardAvatar({ wizard, size = 'md' }: { wizard: Wizard; size?: 'sm' | 'md' }) {
-  const dims = size === 'sm' ? 'h-6 w-6 text-[10px]' : 'h-7 w-7 text-[11px]';
+  const px = size === 'sm' ? 24 : 28;
+  const dims = size === 'sm' ? 'h-6 w-6' : 'h-7 w-7';
   return (
-    <span
-      className={`inline-flex shrink-0 items-center justify-center rounded font-mono font-bold ${dims}`}
-      style={{ backgroundColor: `${wizard.color}26`, color: wizard.color, boxShadow: `inset 0 0 0 1px ${wizard.color}66` }}
-      aria-hidden
-    >
-      {initials(wizard.name)}
-    </span>
+    <AssetImage
+      src={assetUrl('wizards', wizard.id)}
+      className={`shrink-0 rounded ring-1 ring-white/10 ${dims}`}
+      fallback={<Crest color={wizard.color} initials={initials(wizard.name)} size={px} shape="shield" />}
+    />
   );
 }
 
@@ -117,11 +120,17 @@ export function WizardPicker({ value, onChange }: Props) {
               className="w-full bg-transparent py-1.5 text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none"
             />
           </label>
-          <ul className="grid max-h-[60vh] grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-4">
-            {filtered.map((wizard) => {
+          <motion.ul layout className="grid max-h-[60vh] grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-4">
+            {filtered.map((wizard, index) => {
               const active = wizard.id === value;
               return (
-                <li key={wizard.id}>
+                <motion.li
+                  key={wizard.id}
+                  layout
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(index * 0.015, 0.2) }}
+                >
                   <button
                     type="button"
                     onClick={() => choose(wizard.id)}
@@ -138,10 +147,10 @@ export function WizardPicker({ value, onChange }: Props) {
                       </span>
                     </span>
                   </button>
-                </li>
+                </motion.li>
               );
             })}
-          </ul>
+          </motion.ul>
           {filtered.length === 0 ? <p className="px-1 py-2 text-xs text-slate-500">Kein Zauberer gefunden.</p> : null}
         </div>
       ) : null}

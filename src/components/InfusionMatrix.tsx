@@ -1,9 +1,12 @@
 import { Fragment, useMemo, useState } from 'react';
 import { LayoutGrid, ShieldAlert, Skull } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ELEMENTS, ELEMENT_ORDER, combineElements } from '../data/infusions';
 import { BOSSES } from '../data/objectivesAndBosses';
 import { ARCHETYPE_LABELS, TIER_RANK } from '../lib/labels';
 import { ELEMENT_ICONS, ElementChip, GameName, InfusionName, InfusionTagBadge, Panel, SectionTitle, SourceBadge, TierBadge } from './ui';
+import { ELEMENT_TOKENS, accentStyle, pairTokens } from '../lib/elementTokens';
+import { spotlightMove } from '../lib/spotlight';
 import type { AdvancedInfusion, ElementId, GameMode } from '../types';
 
 function rankScore(infusion: AdvancedInfusion, mode: GameMode): number {
@@ -53,11 +56,8 @@ export function InfusionMatrix({ mode }: { mode: GameMode }) {
                 aria-pressed={rowActive}
                 onClick={() => setBase((b) => (b === row ? null : row))}
                 title={`Ich habe ${ELEMENTS[row].name}: Was passt als 2. Infusion?`}
-                className="flex items-center justify-center rounded border transition"
-                style={{
-                  borderColor: rowActive ? ELEMENTS[row].color : '#2A3447',
-                  backgroundColor: rowActive ? `${ELEMENTS[row].color}33` : 'transparent',
-                }}
+                className="chip-accent flex items-center justify-center rounded border transition active:scale-95"
+                style={accentStyle(ELEMENT_TOKENS[row])}
               >
                 <RowIcon className="h-4 w-4" style={{ color: ELEMENTS[row].color }} aria-hidden />
                 <span className="sr-only">{ELEMENTS[row].name} als Basis wählen</span>
@@ -74,10 +74,13 @@ export function InfusionMatrix({ mode }: { mode: GameMode }) {
                     aria-pressed={active}
                     onClick={() => setPair([row, col])}
                     title={`${ELEMENTS[row].name} + ${ELEMENTS[col].name} = ${infusion.name}`}
-                    className={`relative flex min-w-0 items-center justify-between gap-0.5 rounded border px-1 py-1 text-left transition ${
-                      active ? 'border-white/80' : 'border-slate-line hover:border-slate-soft'
-                    } ${dimmed ? 'opacity-30' : ''}`}
+                    data-active={active}
+                    onPointerMove={spotlightMove}
+                    className={`accent-card relative flex min-w-0 items-center justify-between gap-0.5 rounded px-1 py-1 text-left ${
+                      dimmed ? 'opacity-30' : ''
+                    }`}
                     style={{
+                      ...accentStyle(pairTokens(row, col)),
                       background: `linear-gradient(135deg, ${ELEMENTS[row].color}2E 50%, ${ELEMENTS[col].color}2E 50%)`,
                     }}
                   >
@@ -94,29 +97,48 @@ export function InfusionMatrix({ mode }: { mode: GameMode }) {
         })}
       </div>
 
-      {base ? (
-        <div className="mt-3">
+      <AnimatePresence initial={false}>
+        {base ? (
+          <motion.div
+            key="suggestions"
+            className="mt-3"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18 }}
+          >
           <SectionTitle>2. Infusion zu {ELEMENTS[base].name}: beste Wahl zuerst</SectionTitle>
           <ol className="flex flex-wrap gap-1">
             {suggestions.map(({ second, infusion }, i) => (
-              <li key={second}>
+              <motion.li
+                key={`${base}-${second}`}
+                layout
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.18, delay: Math.min(i * 0.03, 0.15) }}
+              >
                 <button
                   type="button"
                   onClick={() => setPair([base, second])}
-                  className="chip border-slate-line text-slate-200 hover:border-slate-soft"
+                  className="chip chip-accent text-slate-200"
+                  style={accentStyle(pairTokens(base, second))}
                 >
-                  <span className="font-mono text-[10px] text-slate-500">{i + 1}.</span>
+                  <span className="font-mono text-[10px] tabular-nums text-slate-500">{i + 1}.</span>
                   <ElementChip id={second} compact />
                   <GameName name={infusion.name} />
                   <TierBadge tier={infusion.tier} />
                 </button>
-              </li>
+              </motion.li>
             ))}
           </ol>
-        </div>
-      ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
-      <div className="mt-3 rounded border border-slate-line bg-obsidian/60 p-2">
+      <div
+        className="surface-2 mt-3 rounded border border-white/10 p-2"
+        style={{ borderColor: pairTokens(selected.elements[0], selected.elements[1]).border }}
+      >
         <div className="flex flex-wrap items-center gap-1.5">
           <InfusionName infusion={selected} />
           <TierBadge tier={selected.tier} />

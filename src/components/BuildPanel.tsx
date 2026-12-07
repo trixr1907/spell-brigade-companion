@@ -1,4 +1,6 @@
 import { Ban, HeartPulse, Lightbulb, Pin, ShieldAlert, Sparkles, Star, Swords } from 'lucide-react';
+import { motion } from 'motion/react';
+import type { Variants } from 'motion/react';
 import { AUGMENTATIONS, isCoopOnlyAugment } from '../data/augmentations';
 import { getBuild } from '../data/builds';
 import { combineElements } from '../data/infusions';
@@ -9,10 +11,29 @@ import { BUILD_TAG_LABELS, RISK_COLORS, SLOT_UNLOCKS, STAT_LABELS } from '../lib
 import { MODE_FIT_LABELS, OUTFIT_FIT_LABELS } from '../lib/labels';
 import { buildFits, effectiveStatPriority, startSpellFor } from '../lib/runLogic';
 import { ElementChip, GameName, InfusionName, OrigBadge, Panel, RiskMeter, SectionTitle, SourceBadge, TierBadge } from './ui';
+import { NEUTRAL_TOKENS, accentStyle, pairTokens } from '../lib/elementTokens';
+import type { ElementTokens } from '../lib/elementTokens';
+import { spotlightMove } from '../lib/spotlight';
 import type { Build, RunState } from '../types';
 
+/** Akzent eines Builds: Mischfarbe der beiden Infusionen im ersten Slot. */
+function buildTokens(build: Build): ElementTokens {
+  const first = build.slots[0];
+  return first ? pairTokens(first.infusionLv7, first.infusionLv14) : NEUTRAL_TOKENS;
+}
+
+const BUILD_LIST_VARIANTS: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.035 } },
+};
+
+const BUILD_ITEM_VARIANTS: Variants = {
+  hidden: { opacity: 0, y: 6 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.2, ease: 'easeOut' } },
+};
+
 const PRIO_COLORS: readonly string[] = ['#22C55E', '#84CC16', '#EAB308'];
-const PRIO_FALLBACK = '#64748B';
+const PRIO_FALLBACK = '#8E9AB0';
 
 interface Props {
   run: RunState;
@@ -45,19 +66,29 @@ export function BuildPanel({ run, builds, favorites, onToggleFavorite, onSelectB
         <dd className={wizard.passiveDe ? 'text-slate-200' : 'text-slate-500'}>{wizard.passiveDe ?? 'nicht verifiziert'}</dd>
       </dl>
 
-      <ul className="mb-3 flex flex-wrap gap-1.5" aria-label="Builds">
+      <motion.ul
+        key={run.wizardId}
+        className="mb-3 flex flex-wrap gap-1.5"
+        aria-label="Builds"
+        variants={BUILD_LIST_VARIANTS}
+        initial="hidden"
+        animate="show"
+      >
         {builds.map((b) => {
           const active = b.id === run.buildId;
           const fits = buildFits(b, run.mode, run.outfit);
           const favorite = favorites.includes(b.id);
           return (
-            <li key={b.id} className="flex">
+            <motion.li key={b.id} layout variants={BUILD_ITEM_VARIANTS} className="flex">
               <button
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectBuild(b.id)}
-                className={`flex items-center gap-1.5 rounded-l border px-2 py-1 text-left text-xs transition-colors ${
-                  active ? 'border-el-ice/70 bg-el-ice/10 text-white' : 'border-slate-line text-slate-300 hover:border-slate-soft'
+                data-active={active}
+                onPointerMove={spotlightMove}
+                style={accentStyle(buildTokens(b))}
+                className={`accent-card flex items-center gap-1.5 rounded-l px-2 py-1 text-left text-xs ${
+                  active ? 'text-white' : 'text-slate-300'
                 } ${fits ? '' : 'opacity-60'}`}
               >
                 <TierBadge tier={b.tier} />
@@ -73,14 +104,14 @@ export function BuildPanel({ run, builds, favorites, onToggleFavorite, onSelectB
                 aria-pressed={favorite}
                 aria-label={favorite ? `${b.titleDe} aus Favoriten entfernen` : `${b.titleDe} als Favorit markieren`}
                 onClick={() => onToggleFavorite(b.id)}
-                className="rounded-r border border-l-0 border-slate-line px-1.5 transition-colors hover:border-slate-soft"
+                className="surface-2 rounded-r border border-l-0 border-white/10 px-1.5 transition active:scale-95 hover:border-white/30"
               >
                 <Star className={`h-3.5 w-3.5 ${favorite ? 'fill-amber-400 text-amber-400' : 'text-slate-500'}`} aria-hidden />
               </button>
-            </li>
+            </motion.li>
           );
         })}
-      </ul>
+      </motion.ul>
 
       {build ? (
         <BuildDetail build={build} run={run} />

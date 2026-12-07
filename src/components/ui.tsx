@@ -3,6 +3,7 @@ import { Droplet, Flame, Moon, Snowflake, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { gameNameDe } from '../data/gameNamesDe';
 import { useNameStyle } from '../lib/nameStyle';
+import { ELEMENT_TOKENS, accentStyle } from '../lib/elementTokens';
 import { ELEMENTS, ELEMENT_ORDER } from '../data/infusions';
 import { INFUSION_TAG_LABELS, RISK_COLORS, VERDICT_LABELS } from '../lib/constants';
 import { SOURCE_LABELS, VERDICT_COLORS } from '../lib/labels';
@@ -154,12 +155,8 @@ export function ElementPicker({ value, onChange, label }: ElementPickerProps) {
             aria-pressed={active}
             title={`${element.name} (${element.nameDe})`}
             onClick={() => onChange(active ? null : id)}
-            className="inline-flex h-7 w-7 items-center justify-center rounded border transition hover:brightness-125"
-            style={
-              active
-                ? { backgroundColor: element.color, borderColor: element.color, color: '#0A0D14' }
-                : { borderColor: '#2A3447', color: element.color }
-            }
+            className="chip-accent inline-flex h-7 w-7 items-center justify-center rounded border transition active:scale-95"
+            style={{ ...accentStyle(ELEMENT_TOKENS[id]), color: ELEMENT_TOKENS[id].primary }}
           >
             <Icon className="h-3.5 w-3.5" aria-hidden />
             <span className="sr-only">{element.name}</span>

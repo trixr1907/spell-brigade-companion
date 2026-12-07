@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react';
 import { getVersion } from '@tauri-apps/api/app';
 import { isTauri } from '@tauri-apps/api/core';
 import { Crown, Maximize2, Minimize2, RotateCcw, Search, Shirt, ShieldAlert, Shrink, User, Users } from 'lucide-react';
+import { motion } from 'motion/react';
 import { REALMS, getRealm } from '../data/realms';
 import { STANDARD_COVENANTS, TRIAL_COVENANTS } from '../data/scrollsAndCovenants';
 import { gameLabel } from '../lib/gameLabel';
 import { useNameStyle } from '../lib/nameStyle';
 import type { ConfigPatch } from '../lib/runLogic';
+import { AssetImage, assetUrl } from './AssetImage';
+import { SporeField } from './Ambient';
 import { GameName, Segmented } from './ui';
 import type { SegOption } from './ui';
 import { WizardPicker } from './WizardPicker';
@@ -76,7 +79,14 @@ export function RunConfigurator({ run, onConfig, onReset, density, onDensity, on
   };
 
   return (
-    <header className="sticky top-0 z-30 shrink-0 border-b border-slate-line bg-obsidian/95 backdrop-blur">
+    <header className="sticky top-0 z-30 isolate shrink-0 overflow-hidden border-b border-slate-line bg-obsidian/95 backdrop-blur">
+      <AssetImage
+        src={assetUrl('hero', 'key-art')}
+        className="hero-backdrop"
+        imgClassName="hero-backdrop-img"
+        fallback={null}
+      />
+      <SporeField count={10} />
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <span className="mr-1 hidden items-baseline gap-1.5 sm:inline-flex" title="Spellsight · developed by Ivo">
           <span className="font-mono text-[11px] font-bold tracking-widest text-el-ice">SPELLSIGHT</span>
@@ -218,11 +228,20 @@ export function RunConfigurator({ run, onConfig, onReset, density, onDensity, on
               type="button"
               aria-current={active ? 'page' : undefined}
               onClick={() => onTab(tab.id)}
-              className={`flex-1 border-b-2 px-1 py-2 text-xs font-semibold transition-colors ${
-                active ? 'border-el-ice text-white' : 'border-transparent text-slate-500 hover:text-slate-300'
+              className={`relative flex-1 border-b-2 border-transparent px-1 py-2 text-xs font-semibold transition-colors active:bg-white/5 ${
+                active ? 'text-white' : 'text-slate-500 hover:text-slate-300'
               }`}
             >
               {tab.label}
+              {active ? (
+                <motion.span
+                  layoutId="nav-tab-indicator"
+                  className="absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full bg-el-ice"
+                  style={{ boxShadow: '0 0 10px rgba(56, 189, 248, 0.7)' }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 38 }}
+                  aria-hidden
+                />
+              ) : null}
             </button>
           );
         })}

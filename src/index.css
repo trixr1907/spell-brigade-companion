@@ -3,6 +3,13 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --surface-0: #0a0d14;
+    --surface-1: #0f1420;
+    --surface-2: #161d2c;
+    --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
   html,
   body,
   #root {
@@ -10,8 +17,9 @@
   }
 
   body {
-    background-color: #0a0d14;
+    background-color: var(--surface-0);
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
   }
 
   :focus-visible {
@@ -35,21 +43,230 @@
 }
 
 @layer components {
+  /* Surface 1: Panels */
   .hud-panel {
-    @apply rounded-md border border-slate-line bg-slate-hud;
+    @apply rounded-md border border-white/10 bg-surface-1;
+    box-shadow: var(--inner-highlight), 0 14px 32px -26px rgba(0, 0, 0, 0.9);
+  }
+
+  /* Surface 2: Karten und Zeilen innerhalb eines Panels */
+  .surface-2 {
+    background-color: var(--surface-2);
+    box-shadow: var(--inner-highlight);
   }
 
   .hud-title {
-    @apply text-[11px] font-semibold uppercase tracking-wider text-slate-400;
+    @apply font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400;
   }
 
   .orig-badge {
-    @apply inline-flex items-center rounded border border-slate-soft px-1 font-mono text-[10px] leading-4 text-slate-400;
+    @apply inline-flex items-center rounded border border-white/10 px-1 font-mono text-[10px] leading-4 text-slate-400;
   }
 
   .chip {
     @apply inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs transition-colors;
   }
+
+  /* Zahlenwerte, Cooldowns, Synergie-Indikatoren */
+  .num {
+    @apply font-mono tabular-nums;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Element-Akzent: Variablen kommen aus accentStyle() (lib/elementTokens) */
+/* ------------------------------------------------------------------ */
+
+.accent-card {
+  --accent: #64748b;
+  --accent-glow: rgba(100, 116, 139, 0.45);
+  --accent-border: rgba(100, 116, 139, 0.4);
+  --accent-soft: rgba(100, 116, 139, 0.14);
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: var(--surface-2);
+  box-shadow: var(--inner-highlight);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.25s ease,
+    background-color 0.2s ease;
+}
+
+/* Spotlight im Hintergrund, folgt dem Cursor über --mx / --my */
+.accent-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), var(--accent-glow), transparent 70%);
+}
+
+/* Spotlight auf dem 1px-Rand */
+.accent-card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), var(--accent), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+@media (hover: hover) {
+  .accent-card:hover {
+    border-color: var(--accent-border);
+    box-shadow: var(--inner-highlight), 0 10px 32px -14px var(--accent-glow);
+  }
+
+  .accent-card:hover::before {
+    opacity: 0.5;
+  }
+
+  .accent-card:hover::after {
+    opacity: 1;
+  }
+}
+
+.accent-card:focus-visible {
+  border-color: var(--accent-border);
+}
+
+.accent-card[data-active='true'] {
+  border-color: var(--accent-border);
+  box-shadow: var(--inner-highlight), inset 0 0 0 1px var(--accent-border), 0 0 24px -10px var(--accent-glow);
+}
+
+/* Aura um Element-Icons und Wappen */
+.icon-aura {
+  box-shadow: 0 0 0 1px var(--accent-border), 0 0 14px -2px var(--accent-glow);
+  background: radial-gradient(circle at 30% 20%, var(--accent-glow), transparent 70%);
+}
+
+/* Filter-Chips: aktiv = Element-Akzent */
+.chip-accent {
+  --accent: #94a3b8;
+  --accent-glow: rgba(148, 163, 184, 0.4);
+  --accent-border: rgba(148, 163, 184, 0.4);
+  --accent-soft: rgba(148, 163, 184, 0.14);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.25s ease;
+}
+
+.chip-accent:hover {
+  border-color: var(--accent-border);
+  color: #f1f5f9;
+}
+
+.chip-accent[aria-pressed='true'],
+.chip-accent[aria-checked='true'] {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background-color: var(--accent-soft);
+  box-shadow: 0 0 14px -6px var(--accent-glow);
+}
+
+/* ------------------------------------------------------------------ */
+/* Ambient: Noise + Sporen (abschaltbar über html[data-ambient='off'])  */
+/* ------------------------------------------------------------------ */
+
+.ambient-noise {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.spore-field {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.spore {
+  position: absolute;
+  bottom: 0;
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 9999px;
+  background: var(--c);
+  box-shadow: 0 0 8px var(--c);
+  opacity: 0;
+  animation: spore-drift var(--d) linear var(--delay) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes spore-drift {
+  0% {
+    transform: translate3d(0, 24px, 0) scale(0.8);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.6;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(var(--dx, 24px), -200px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+html[data-ambient='off'] .ambient-noise,
+html[data-ambient='off'] .spore-field {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero: abgedunkeltes Key-Art mit Verlaufsmaske und Vignette          */
+/* ------------------------------------------------------------------ */
+
+.hero-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 90% at 15% 0%, rgba(56, 189, 248, 0.12), transparent 70%),
+    radial-gradient(ellipse 50% 80% at 90% 20%, rgba(168, 85, 247, 0.12), transparent 70%);
+}
+
+.hero-backdrop img {
+  opacity: 0.4;
+  filter: saturate(0.9) brightness(0.75);
+}
+
+.hero-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 85% 130% at 20% 40%, rgba(10, 13, 20, 0.35), rgba(10, 13, 20, 0.9) 75%),
+    linear-gradient(to bottom, rgba(10, 13, 20, 0.3), var(--surface-0));
+  box-shadow: inset 0 0 90px 24px var(--surface-0);
 }
 
 /* Ultra-Kompakt-Modus: kleinere Root-Schrift skaliert alle rem-basierten Größen mit */
@@ -64,4 +281,17 @@ html[data-density='ultra'] {
 [data-density='ultra'] .hud-main {
   gap: 0.5rem;
   padding: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spore-field {
+    display: none;
+  }
+
+  .accent-card,
+  .accent-card::before,
+  .accent-card::after,
+  .chip-accent {
+    transition: none;
+  }
 }
