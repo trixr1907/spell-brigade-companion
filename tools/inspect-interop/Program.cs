@@ -38,10 +38,24 @@ internal static class Program
 
         // Abhängigkeiten (UnityEngine, Il2CppSystem, ...) kommen aus demselben Interop-Ordner.
         var context = new AssemblyLoadContext("interop-inspect", isCollectible: false);
+        // Zusätzlich BepInEx/core (u. a. Il2CppInterop.Runtime) und BepInEx/unity-libs durchsuchen.
+        var searchDirs = new[]
+        {
+            interopDir,
+            Path.GetFullPath(Path.Combine(interopDir, "..", "core")),
+            Path.GetFullPath(Path.Combine(interopDir, "..", "unity-libs")),
+        };
         context.Resolving += (ctx, name) =>
         {
-            var candidate = Path.Combine(interopDir, name.Name + ".dll");
-            return File.Exists(candidate) ? ctx.LoadFromAssemblyPath(candidate) : null;
+            foreach (var dir in searchDirs)
+            {
+                var candidate = Path.Combine(dir, name.Name + ".dll");
+                if (File.Exists(candidate))
+                {
+                    return ctx.LoadFromAssemblyPath(candidate);
+                }
+            }
+            return null;
         };
 
         var assembly = context.LoadFromAssemblyPath(dllPath);
