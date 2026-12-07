@@ -75,6 +75,14 @@ Tech-Stack laut `package.json` (Version 0.2.0): React 18, Vite 5, Tailwind 3, `m
 | `rules/achievements.json` | Erweiterbare Quest- und Achievement-Regeln. |
 | `scripts/install-plugin.ps1`, `scripts/dev.ps1` | Install- und Dev-Skripte. Es gibt bereits `scripts/inspect-assembly.ps1` und `scripts/audit.ts`, diese bleiben erhalten. |
 
+## Korrektur Interop-Befund (Zwischenstand Phase 1)
+
+- Die erste Auswertung von `Runtime.dll` war unvollständig, weil `Il2CppInterop.Runtime` nicht aufgelöst werden konnte. Mit dem korrigierten Werkzeug enthält `Runtime.dll` 2993 Typen.
+- Dort existieren `RunManager`, `GameplayPlayerManager`, `PhaseManager`, `PartyLevelManager`, `StoreManager`, `ArtifactManager`, `ImprovementsManager`, `ReviveManager`, `SpellEquipper`, `SpellInfusionsTracker`, `SpellImprovementsTracker`, `GameplayEndManager`, `SessionManager` und `ChallengeManager`. Die Namen in `plugin/SpellSightBridge/StateReader.cs` sind also belegt, aber ihre Mitglieder und Signaturen müssen noch geprüft werden.
+- `Assembly-CSharp.dll` und `Assembly-CSharp-firstpass.dll` enthalten nur `_PrivateImplementationDetails_`-Typen. Die Spiellogik liegt in `Runtime.dll`.
+- Enums mit Werten (verifiziert): `SpellType`, `SpellVariant`, `SpellTargetType`, `FinalUpgradeType`, `ImprovementStat`, `GameplayStatType`, `BossType` (Squid, Toad, Hydra), `BossPhaseState`, `Objective`, `PlayerStatus`, `ReviveSource`, `RunState`, `RunEndReason`.
+- Offener Konflikt: Der Port steht in `src-tauri/src/bridge.rs` und `plugin/SpellSightBridge/BridgeClient.cs` auf 19789. Der Auftrag nennt `ws://127.0.0.1:19420/ws`. Das muss vor Phase 2 entschieden werden.
+
 ## Entscheidungspunkte
 
 1. **Port-Konflikt:** Die Spezifikation nennt `ws://127.0.0.1:19420/ws`. Der bestehende Code nutzt `19789` in `bridge.rs` und `BridgeClient.cs`. Mein Vorschlag: auf `19420` umstellen, beide Seiten gemeinsam ändern und im Protokoll festhalten. Bitte bestätigen.
