@@ -192,6 +192,41 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
 - `bool IsPlayerLocalPlayer(GameplayPlayer player)`
 - `CharacterStatsData` (ScriptableObject) hat `int Revives`, `float HealthPercentageOnRevive`, `float ReviveZoneSize`.
 
+### Phase-1-Nachtrag: Boss, Level, Revive, Run (verifiziert)
+
+Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`, Typen `PhaseManager`, `BossPhase`, `PartyLevelManager`, `PartyLevelState`, `ReviveManager`, `RunManager`, `GameplayPlayer`, `GameplayEndManager`.
+
+- `PhaseManager : NetworkBehaviour`
+  - `Action<int> OnPhaseChanged { get; set; }`, `BossPhase currentPhase { get; set; }`, `bool isPaused { get; set; }`
+  - `HealthContainer healthContainer { get; set; }`, `List<BossPhase> bossPhases { get; set; }`
+  - `BossPhase GetBossPhaseForHealthFactor(float currentHealth, float maxHealth)`
+  - `void OnHealthChanged(float currentHealth, float maxHealth)` (Callback, nur Signatur gelesen)
+- `BossPhase : NetworkBehaviour`
+  - `float HealthThresholdForTransition { get; }`, `float healthThresholdForTransition { get; set; }`
+  - `BossPhaseState state { get; set; }` (Enum-Werte **offen**)
+- `PartyLevelManager : NetworkSingleton<PartyLevelManager>`
+  - `int level { get; set; }`, `NetworkVariable<float> currentExperience { get; set; }`
+  - `int GetLevel()`, `float GetGatheredExperience()`
+  - `Action OnLevelUp { get; set; }`, `Action<PartyLevelState> OnExperienceChanged { get; set; }`
+- `PartyLevelState : ValueType`: Felder **offen** (nur `BoxIl2CppObject()` gelesen).
+- `ReviveManager : NetworkSingleton<ReviveManager>`
+  - Bereits oben verifiziert. Zusätzlich bestätigt: `int CalculateTotalRevives()`, `bool RevivesLeft()`, `void UseRevive()`, `static bool AtLeastOnePlayerIsAlive()`.
+  - `NetworkVariable<int> CurrentRevives` ist als Typ bestätigt. Die Bedeutung (Anzahl Revive-Cores) bleibt **offen**.
+- `GameplayPlayer : NetworkBehaviour`
+  - `PlayerHealthContainer healthContainer { get; set; }`, `PlayerMotor playerMotor { get; set; }`, `SpellTarget spellTarget { get; set; }`
+  - `Action<GameplayPlayer> OnSpawned`, `OnLocalSpawned`, `OnDespawned`, `OnLocalDespawned` (je `{ get; set; }`)
+  - `void OnPlayerDowned(bool _, DamageInfo __)` (Callback, nur Signatur gelesen)
+- `RunManager : NetworkSingleton<RunManager>`
+  - `float currentRunTimeInSeconds`, `float currentCycleTimeInSeconds`, `float currentProgress`, `bool runHasStarted` (je `{ get; set; }`)
+  - `int highestStrongerEnemiesCurseStacks { get; set; }`
+  - `NetworkVariable<int> CurrentWave { get; set; }`, `NetworkVariable<int> CycleNumber { get; set; }`
+  - `Action<int> OnCycleStarted { get; set; }`, `Action<float> OnRunProgressed { get; set; }`
+  - Nur Lesezugriff. Methoden, die den Spielzustand ändern, werden nicht gehookt.
+- `GameplayEndManager : NetworkSingleton<GameplayEndManager>`
+  - Verifiziert sind die Felder `OnRunHasEnded`, `OnSetRunRecord`, `HostEndedRunMessage`, `clientIdsWhoQuit`, `localPlayer`, `gameplayPlayerManager`. Ihre Signaturen sind **offen**.
+
+Weiterhin **offen**: Mana-Gain-Leader, Scroll-/Potion-/Magnet-Positionen, Arena-Geometrie, Soft-Cap-Werte, DPS-Formeln, Friendly-Fire-Flag pro Ereignis, Status-Timer.
+
 ## Offene Punkte (nicht implementieren, bevor sie gelesen sind)
 
 | Datenpunkt | Status |
