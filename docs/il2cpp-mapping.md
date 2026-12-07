@@ -87,7 +87,10 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
   - `Action<SpellType> OnSpellEquipped { get; set; }`
   - `PlayerStats stats { get; set; }`
   - `void EquipSpell(SpellType spell)`
-- Host/Client-Erkennung: **offen**. `NetworkManager`-Zugriff wurde noch nicht inspiziert.
+- Host/Client-Erkennung (verifiziert über `Unity.Netcode.NetworkManager` und `Unity.Netcode.NetworkBehaviour`, Namespace `Unity.Netcode`):
+  - `NetworkManager.Singleton { get; }`, `NetworkManager.IsHost { get; }`, `NetworkManager.IsServer { get; }`, `NetworkManager.IsClient { get; }`, `NetworkManager.IsListening { get; set; }`
+  - `NetworkManager.LocalClientId { get; }` (`ulong`), `NetworkManager.ConnectedClientsIds { get; }` (`IReadOnlyList<ulong>`)
+  - `NetworkBehaviour.IsHost { get; }`, `NetworkBehaviour.IsServer { get; }`, `NetworkBehaviour.IsClient { get; }`, `NetworkBehaviour.IsOwner { get; }`, `NetworkBehaviour.OwnerClientId { get; }`, `NetworkBehaviour.IsSpawned { get; }`
 
 ## Spell-Werte
 
@@ -127,7 +130,49 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
 ## Revive
 
 - `IReviveManager`, `NullReviveManager` (Typnamen verifiziert)
-- Revive-Felder, Revive-Zonen und Revive-Zählung: **offen**. `GameplayPlayerIdentity.RevivesPerformed` ist verifiziert, die Revive-Cores aber noch nicht.
+- `ReviveManager : NetworkSingleton<ReviveManager>` (verifiziert)
+  - `NetworkVariable<int> CurrentRevives { get; }`
+  - `Action<int> OnTotalRevivesChanged { get; set; }`
+  - `Action<int, int> OnCurrentRevivesChanged { get; set; }`
+  - `Action<float> OnReviveTokenEarningChanged { get; set; }`
+  - `List<PlayerReviveZone> _ReviveZones_k__BackingField { get; set; }`
+  - `NetworkVariable<float> earningTokenStartTime { get; }`, `NetworkVariable<float> timeUntilReviveTokenEarned { get; }`
+  - `ReviveZones { get; }` (`List<PlayerReviveZone>`)
+  - `static bool AtLeastOnePlayerIsAlive()`
+  - `bool RevivesLeft()`, `int CalculateTotalRevives()`, `void UseRevive()`
+  - `void InitializeOnClientsRpc(int totalRevives)`
+  - `void CurrentRevivesChanged(int previousValue, int newValue)`
+  - Die Bedeutung von `CurrentRevives` als Anzahl der Revive-Cores ist **nicht bestätigt**. Der Name legt es nahe, im Code ist es nicht belegt. Bis zur Prüfung bleibt das Feld als `offen` markiert.
+- `GameplayPlayerIdentity.RevivesPerformed` ist verifiziert.
+
+### Infusionen und Spell-Ausrüstung (verifiziert)
+- `SpellInfusionsTracker : Il2CppSystem.Object`
+  - `int spellInfusions { get; set; }`, `ulong trackerClientId { get; set; }`, `IServerGameplayEventBus serverGameplayEvents { get; set; }`
+  - `void StartTracking()`, `void StopTracking()`, `GameplayStatType GetStatType()`, `float GetStatValue()`
+  - `void OnSpellInfused(OnSpellInfusedEventData eventData)`
+- `SpellEquipper : NetworkBehaviour`
+  - `PlayerStats stats { get; set; }`
+  - `Action<SpellType> OnSpellEquipped { get; set; }`
+  - `void EquipSpell(SpellItem spell)`, `void EquipSpell(SpellType spell)`
+  - `void ProcessMessage(EquipSpellMessage message)`
+  - RPCs (nicht für Lesezugriffe nutzen): `SendMessageToServerRpc(EquipSpellMessage)`, `SendMessageToClientsRpc(EquipSpellMessage)`
+
+### Run-Zustand (verifiziert, `RunManager`)
+- `float get_currentRunTimeInSeconds()`, `float get_currentCycleTimeInSeconds()`, `bool get_runHasStarted()`
+- `float get_currentProgress()`, `int get_highestStrongerEnemiesCurseStacks()`
+- `NetworkVariable<int> CurrentWave { get; }`, `NetworkVariable<int> CycleNumber { get; }`
+- `int GetCurrentWave()`, `int GetCurrentCycle()`, `float GetCurrentRunTimeInSeconds()`, `float GetCurrentProgress()`, `float GetCurrentCycleTimeInSeconds()`
+- `Action<int> OnCycleStarted { get; set; }`
+- `RunConfiguration Configuration { get; }`, `TMP_Text waveInfoText { get; set; }`
+- Nur Lesezugriff verwenden. `Progress()`, `StartRun()`, `StartNewCycle()`, `HandleBossKilled()` und die `*Rpc`-Methoden verändern den Spielzustand und werden nicht gehookt.
+
+### Spielerverwaltung (verifiziert, `GameplayPlayerManager`)
+- `List<GameplayPlayerIdentity> Identities { get; }`, `IGameplayPlayerIdentity LocalIdentity { get; }`
+- `List<GameplayPlayer> TargetablePlayers { get; }`, `List<GameplayPlayer> AlivePlayers { get; }`
+- `List<PlayerGhost> PlayerGhosts { get; }`, `List<PlayerRespawner> PlayerRespawners { get; }`
+- `IGameplayPlayerIdentity GetClientIdentity(ulong clientId)`, `GameplayPlayer GetClientPlayer(ulong clientId)`
+- `bool IsSinglePlayer()`, `bool IsPlayerInGame(ulong clientId)`, `float GetStatFor(ulong clientId, StatType statType)`
+- `bool IsPlayerLocalPlayer(GameplayPlayer player)`
 - `CharacterStatsData` (ScriptableObject) hat `int Revives`, `float HealthPercentageOnRevive`, `float ReviveZoneSize`.
 
 ## Offene Punkte (nicht implementieren, bevor sie gelesen sind)
@@ -139,7 +184,7 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
 | Arena-Geometrie | offen |
 | Objectives, Boss-HP | offen. `Objective`, `EndBossObjective`, `HuntTargetObjective` existieren. Felder nicht gelesen. |
 | Trial Covenants, Wizard, Map | offen. `CharacterId` existiert. Die übrigen Typen nicht gelesen. |
-| Host-Erkennung (`isHost`) | offen |
+| Host-Erkennung (`isHost`) | verifiziert, siehe Abschnitt Spieler (`NetworkManager.IsHost`) |
 | Soft-Cap-Werte, DPS-Formeln | offen |
 | Friendly-Fire-Flag pro Ereignis | offen |
 | Status-Timer | offen |
