@@ -226,7 +226,7 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`,
   - Nur Lesezugriff. Methoden, die den Spielzustand ändern, werden nicht gehookt.
 - `GameplayEndManager : NetworkSingleton<GameplayEndManager>`
   - `Action<RunRecord> OnSetRunRecord`, `Action OnRunHasEnded`, `string MainMenu`, `string HostEndedRunMessage` (je `{ get; set; }`)
-  - `List<ulong> clientIdsWhoQuit { get; set; }`, `bool IsEndingRun { get; }`, `bool runWasCompletedSuccessfully { get; set; }`
+  - `List<ulong> clientIdsWhoQuit { get; set; }`, `bool IsEndingRun { get; set; }`, `bool runWasCompletedSuccessfully { get; set; }`
   - `void HandleEnd(RunEndReason runEndReason)`, `void HandleEndBossDefeated()`, `void HandleEndAllPlayersDied()`, `void HandleEndHostQuit()`, `void HandleEndDisconnect()`
   - `void SetRunRecord(RunRecord runRecord)`, `void ReturnToMainMenu()`, `static bool AreAnyPlayersRespawning()`
   - Datenquelle für Run-Ende und Todesursache (`RunEndReason`), nur Lesezugriff.
