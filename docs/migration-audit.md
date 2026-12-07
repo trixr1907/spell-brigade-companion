@@ -89,6 +89,29 @@ Tech-Stack laut `package.json` (Version 0.2.0): React 18, Vite 5, Tailwind 3, `m
 2. **Test-Framework:** Die Spezifikation nennt Vitest. Das Projekt nutzt einen eigenen TAP-Runner. Mein Vorschlag: bei dem bestehenden Runner bleiben und die Engine-Tests dort ergänzen. Das vermeidet eine zweite Test-Infrastruktur.
 3. **Interop-Symbole:** Die Interop-DLLs sind vorhanden. Die Symbolliste folgt in Phase 1. Bis dahin ist keine Aussage über Klassen oder Felder verifiziert.
 
+## Abgleich Plugin-Quellcode und Spielordner-DLL (Phase 1, UPGRADE)
+
+| Prüfpunkt | Befund |
+|---|---|
+| DLL im Spielordner (`BepInEx\plugins\SpellSightBridge\SpellSightBridge.dll`) | 22016 Byte, SHA256 `09B61917…C414`, Zeitstempel 07.12.2026 22:14:41. |
+| Lokaler Build (`plugin/SpellSightBridge/obj/Release/SpellSightBridge.dll`) | Identischer Hash. Die Spielordner-DLL ist also das Ergebnis eines lokalen Builds dieses Repos. |
+| Port | Die DLL enthält `ws://127.0.0.1:19789` (per Typ-Inspektion als Konstante `ServerUri` bestätigt), die Zeichenkette `19420` fehlt. |
+| Quellcode im HEAD | `BridgeClient.cs` nutzt `ws://127.0.0.1:19420/ws`. Commit `c3418e1` (23:37) ändert gegenüber dem Vorgänger nur diese eine Zeile. Die DLL ist älter als dieser Commit. |
+| Modus | Die DLL und der HEAD-Quellcode sind beide WebSocket-**Client**. Das Zielbild verlangt einen `TcpListener`-Server im Plugin. Dieser Teil ist neu. |
+| Anzahl Plugins | In `BepInEx\plugins\` liegt nur dieses eine Plugin (`SpellSightBridge\`). Es gibt keine zweite Bridge-DLL. |
+
+Ergebnis: Das „SpellSight Bridge“ aus dem BepInEx-Log (Port 19789) ist der ältere Build von `plugin/SpellSightBridge/`. Es wird in-place aufgerüstet, es kommt kein zweites Plugin dazu. Beim Deployment wird `SpellSightBridge.dll` im selben Ordner überschrieben, damit nie zwei Bridges laden.
+
+### Config-Zugriffspfad (funktioniert laut Log)
+
+Die Werte `StoreSecondsLimit`, `FailedToChooseCountNeededForKick` und `SecondsBeforeWarningAboutKick` im Log stammen nicht aus einer BepInEx-Config. Sie kommen aus `StateReader.DiscoverAndLog()`:
+
+1. `GetType(name)` durchsucht `AppDomain.CurrentDomain.GetAssemblies()` per `asm.GetType(name)`. Die Interop-Typen liegen ohne Namespace in `Runtime.dll`.
+2. `FindStaticInstance(type)` sucht eine Singleton-Instanz über `Instance`, `instance`, `Singleton` und `singleton`, danach über Felder.
+3. Ist keine Instanz vorhanden (Hauptmenü), listet `LogStaticMembers(type)` die öffentlichen statischen Properties per Reflection (`GetProperties(Public | Static)`). So erscheinen statische Konstanten wie `StoreSecondsLimit = 30` schon ohne laufenden Run.
+
+Dieser Pfad wird in den Runtime-Dumper übernommen und um statische Felder, `ScriptableObject`-Instanzen und `CharacterRankProgression` erweitert. Die Instanzsuche über `FindObjectsOfType` kommt nur zum Einsatz, wenn das Interop-Symbol belegt ist (siehe `docs/il2cpp-mapping.md`).
+
 ## Gate 0
 
 - Audit liegt vor (diese Datei).
