@@ -11,6 +11,8 @@ import type { LiveRunRecord } from '../../lib/debriefStore';
 
 interface PrepDebriefViewProps {
   live: LiveState;
+  /** Wird von useBridge nach jedem gespeicherten Run erhöht; löst ein Neuladen der Historie aus. */
+  historyVersion?: number;
   status: string;
 }
 
@@ -202,7 +204,7 @@ function RunAutopsy({ run }: { run: LiveRunRecord }) {
 /* Haupt-View                                                          */
 /* ------------------------------------------------------------------ */
 
-export function PrepDebriefView({ live, status }: PrepDebriefViewProps) {
+export function PrepDebriefView({ live, status, historyVersion = 0 }: PrepDebriefViewProps) {
   const lastEv = live.lastLifecycle?.data;
   const isWaiting = status === 'WAITING FOR GAME';
 
@@ -227,7 +229,7 @@ export function PrepDebriefView({ live, status }: PrepDebriefViewProps) {
       }
     });
     return () => { cancelled = true; };
-  }, [live.lastLifecycle?.seq]); // neu laden wenn sich Lifecycle ändert (run_end)
+  }, [live.lastLifecycle?.seq, historyVersion]); // neu laden wenn sich Lifecycle ändert (run_end)
 
   async function handleDelete(id: number) {
     const ok = await deleteRun(id);

@@ -37,6 +37,8 @@ export interface BridgeState {
   status: ConnectionStatus;
   /** Laufende Aggregation aller combat_event-Nachrichten des aktuellen Runs. */
   run: RunAggregate;
+  /** Wird nach jedem abgeschlossenen Speichern eines Runs erhöht (Signal zum Neuladen der Historie). */
+  historyVersion: number;
 }
 
 /** Laufzeit-Tracking, das nicht Teil des Protokoll-Zustands ist (nur für die Run-Historie). */
@@ -64,6 +66,7 @@ export function useBridge(): BridgeState {
   const [lastUpdate, setLastUpdate] = useState<number | null>(null);
   const [live, setLive] = useState<LiveState>(INITIAL_LIVE_STATE);
   const [run, setRun] = useState<RunAggregate>(EMPTY_RUN_AGGREGATE);
+  const [historyVersion, setHistoryVersion] = useState(0);
 
   // Der Live-Zustand wird synchron in der Ref fortgeschrieben. So sieht jede Nachricht
   // den Stand der vorherigen, auch wenn React mehrere Events in einem Render bündelt,
@@ -119,7 +122,10 @@ export function useBridge(): BridgeState {
                   ...trackerRef.current,
                   agg: markTime(trackerRef.current.agg, msg.t),
                 };
-                void persistRunEnd(next, msg.data, tracker, now / 1000);
+                // persistRunEnd fängt eigene Fehler ab und lehnt nie ab.
+                void persistRunEnd(next, msg.data, tracker, now / 1000).then(() => {
+                  if (!cancelled) setHistoryVersion((v) => v + 1);
+                });
                 trackerRef.current = EMPTY_TRACKER;
               }
             } else if (msg.type === 'combat_event') {
@@ -169,6 +175,7 @@ export function useBridge(): BridgeState {
     live,
     status: deriveStatus(live, false),
     run,
+    historyVersion,
   };
 }
 

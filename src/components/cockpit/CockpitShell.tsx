@@ -80,7 +80,11 @@ export function CockpitShell({ bridge, className = '' }: CockpitShellProps) {
           <DraftView draft={bridge.live.draft} />
         )}
         {(context === 'PREP_DEBRIEF' || context === 'WAITING') && (
-          <PrepDebriefView live={bridge.live} status={bridge.status} />
+          <PrepDebriefView
+            live={bridge.live}
+            status={bridge.status}
+            historyVersion={bridge.historyVersion}
+          />
         )}
       </div>
     </div>

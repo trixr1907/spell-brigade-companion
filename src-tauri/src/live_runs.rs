@@ -122,6 +122,11 @@ fn live_run_row(row: &Row<'_>) -> rusqlite::Result<LiveRunRecord> {
 #[tauri::command]
 pub fn live_run_save(db: State<'_, HistoryDb>, run: NewLiveRun) -> Result<i64, String> {
   let conn = db.conn()?;
+  insert_run(&conn, &run)
+}
+
+/// Schreibt einen Run in `live_runs`; genutzt von `live_run_save` und den Tests.
+fn insert_run(conn: &Connection, run: &NewLiveRun) -> Result<i64, String> {
   let duration = run.ended_at - run.started_at;
   conn
     .execute(
@@ -155,6 +160,11 @@ pub fn live_run_save(db: State<'_, HistoryDb>, run: NewLiveRun) -> Result<i64, S
 #[tauri::command]
 pub fn live_run_list(db: State<'_, HistoryDb>, limit: i64) -> Result<Vec<LiveRunRecord>, String> {
   let conn = db.conn()?;
+  list_runs(&conn, limit)
+}
+
+/// Liest die letzten `limit` Runs (neueste zuerst, 1..=500); genutzt von `live_run_list` und den Tests.
+fn list_runs(conn: &Connection, limit: i64) -> Result<Vec<LiveRunRecord>, String> {
   let mut stmt = conn
     .prepare(
       "SELECT id, started_at, ended_at, duration_sec, game_version, map, wizard,
@@ -181,4 +191,73 @@ pub fn live_run_delete(db: State<'_, HistoryDb>, id: i64) -> Result<(), String> 
     .execute("DELETE FROM live_runs WHERE id = ?1", params![id])
     .map_err(|e| e.to_string())?;
   Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use serde_json::json;
+
+  fn memory() -> Connection {
+    let conn = Connection::open_in_memory().unwrap();
+    migrate(&conn).unwrap();
+    conn
+  }
+
+  fn run(started_at: f64, ended_at: f64) -> NewLiveRun {
+    NewLiveRun {
+      started_at,
+      ended_at,
+      game_version: "1.0.2.16727".into(),
+      map: Some("MockMap".into()),
+      wizard: None,
+      waves_reached: Some(7),
+      end_reason: Some("victory".into()),
+      run_state: None,
+      party_dps: 412.5,
+      total_damage: 24750.0,
+      players: json!([{ "id": "1", "name": "Mock-Alpha", "status": "alive", "revivesPerformed": 0,
+                        "spells": [], "totalDamage": 24750.0, "dps": 412.5 }]),
+      friendly_fire: json!([{ "sourceId": "1", "targetId": "2", "amount": 30.0, "spellElement": "Fire" }]),
+      draft_history: json!([{ "storeType": "Improvement", "chosenTitle": "t", "chosenElement": null }]),
+    }
+  }
+
+  #[test]
+  fn migration_ist_idempotent() {
+    let conn = memory();
+    migrate(&conn).unwrap();
+    assert!(list_runs(&conn, 10).unwrap().is_empty());
+  }
+
+  #[test]
+  fn run_roundtrip_behaelt_summen_und_json() {
+    let conn = memory();
+    let id = insert_run(&conn, &run(1000.0, 1060.0)).unwrap();
+    let rows = list_runs(&conn, 10).unwrap();
+    assert_eq!(rows.len(), 1);
+    let r = &rows[0];
+    assert_eq!(r.id, id);
+    assert_eq!(r.duration_sec, 60.0);
+    assert_eq!(r.party_dps, 412.5);
+    assert_eq!(r.total_damage, 24750.0);
+    assert_eq!(r.map.as_deref(), Some("MockMap"));
+    assert_eq!(r.wizard, None);
+    assert_eq!(r.waves_reached, Some(7));
+    assert_eq!(r.players[0]["name"], "Mock-Alpha");
+    assert_eq!(r.friendly_fire[0]["amount"], 30.0);
+    assert_eq!(r.draft_history[0]["storeType"], "Improvement");
+  }
+
+  #[test]
+  fn liste_neueste_zuerst_und_limit_begrenzt() {
+    let conn = memory();
+    let a = insert_run(&conn, &run(0.0, 100.0)).unwrap();
+    let b = insert_run(&conn, &run(0.0, 300.0)).unwrap();
+    let c = insert_run(&conn, &run(0.0, 200.0)).unwrap();
+    let ids: Vec<i64> = list_runs(&conn, 10).unwrap().iter().map(|r| r.id).collect();
+    assert_eq!(ids, vec![b, c, a]);
+    // limit < 1 wird auf 1 angehoben
+    assert_eq!(list_runs(&conn, 0).unwrap().len(), 1);
+  }
 }
