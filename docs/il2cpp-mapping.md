@@ -392,14 +392,43 @@ Quelle: `BepInEx/config/spellsight-runtime-dump.json`, `schemaVersion` 3, `gameV
 - `run_end.runEndReason` ist im Dump `unavailable`, weil der Dumper den Grund nicht liest. Kandidat fuer einen lesenden Postfix ist `GameplayEndManager.HandleEnd(RunEndReason)` (Signatur verifiziert).
 - **Nicht im Dump enthalten:** Soft-Cap-Werte, Stichproben von `SpellAttributes.GetValue`, `StatCalculationType` und Infusions-Tabellen. Diese Punkte bleiben **offen** und werden nicht angezeigt.
 
+### Nachtrag: Singleton-Basis und Positionen (verifiziert im Interop-Dump `sb-all-runtime.txt`)
+
+Singleton-Basistypen. Alle haben einen statischen Getter `get_Instance()`. Der Setter wird nie benutzt.
+
+| Basistyp | Erbt von | Belegte Ableitungen (Zeile im Dump) |
+|---|---|---|
+| ``Singleton`1`` | `UnityEngine.MonoBehaviour` | `GameplayPlayerManager` (25237) |
+| ``SingletonPersistent`1`` | `UnityEngine.MonoBehaviour` | `LocalPlayer` (35443) |
+| ``NetworkSingleton`1`` | `Unity.Netcode.NetworkBehaviour` | `ArtifactManager` (1748), `EnemyMovementSnapshotBatcher` (19410), `ObjectiveDirector` (42512), `PartyLevelManager` (44644), `PickupSpawner` (45620), `RunManager` (55414), `StoreManager` (66320) |
+
+Positionen (nur Getter, read-only):
+
+| Ziel | Symbol | Hinweis |
+|---|---|---|
+| Spieler | `GameplayPlayerIdentity.CurrentPlayerPosition` (`Vector3`) | Pro Identity aus `GameplayPlayerManager.Identities` |
+| Spieler (alternativ) | `GameplayPlayer.PlayerMotor` -> `PlayerMotor.GetPosition()` | `PlayerMotor : NetworkBehaviourWithSlowDown` |
+| Gegner | statisch `Enemy.AllEnemies` (`List<Enemy>`) | Kein eigenes Positions-Member, Position ueber `transform.position` |
+| Gegner (Netz-Snapshot) | `EnemyMovementSnapshot.Position` | Nur ueber `EnemyMovementSnapshotBatcher.currentBatch`, nicht genutzt |
+| Boss-Flag | `EnemyHealthContainer.IsBoss` (`bool`) | Boss-HP-Quelle: `EndBossObjective.bossHealthContainer` (`HealthContainer`) |
+| XP-Orbs | statisch `ExperienceOrb.AllOrbs` -> `ExperienceOrb.GetPosition()` | Zusaetzlich `PickupSpawner.Instance.orbs` |
+| Health-/Magnet-Pickups | `HealthPickup.GetPosition()`, `MagnetPickup.GetPosition()` | Keine statische Liste. Instanzen nur ueber `FindObjectsOfType` (in `UnityEngine.CoreModule.dll` vorhanden) |
+| Artefakt-Truhen | `ArtifactChestWithPickup.Transform` | Zusaetzlich `healthContainer` (`EnemyHealthContainer`) |
+| Objective | `ObjectiveDirector.Instance.ActiveObjective`, `endBossObjective` | Positionsfeld am Objective nicht belegt |
+
+- `UnityEngine.CoreModule.dll` ist in `SpellSightBridge.csproj` referenziert (Zeile 43). `transform.position` ist damit als Fallback nutzbar.
+- Scroll-Truhen: Es gibt keinen eigenen Typ. `ScrollViewController` und `TitleScroller` gehoeren zur UI. Der Punkt bleibt **offen**.
+- Explosionsschaden: `PlayerExplosionDamageInfo : ExplosionDamageInfo : DamageInfo` hat ein eigenes `OwnerClientId` (`ulong`). Bei Explosionen ist kein Spell lesbar, `spell` wird als `unavailable` gemeldet.
+- Achsenzuordnung `Vector3` -> `Vec2` bleibt **offen** (siehe Abschnitt Radar), bis ein Positions-Probe die konstante Achse belegt.
+
 ## Offene Punkte (nicht implementieren, bevor sie gelesen sind)
 
 | Datenpunkt | Status |
 |---|---|
 | Mana-Gain-Leader | offen. Typ oder Feld nicht gefunden. |
-| Scrolls, Potions, Magnete, Artefakte offscreen (Positionen) | offen. Die Typnamen existieren (`MagnetPickup`, `FloatableMagnet`, `HealthPotionCollectedEventArgs`), die Felder nicht. |
+| Scrolls, Potions, Magnete, Artefakte offscreen (Positionen) | teilweise verifiziert. Health-Pickups, Magnete, XP-Orbs und Artefakt-Truhen sind belegt (siehe Nachtrag Positionen). Scrolls bleiben offen. |
 | Arena-Geometrie | offen |
-| Objectives, Boss-HP | offen. `Objective`, `EndBossObjective`, `HuntTargetObjective` existieren. Felder nicht gelesen. |
+| Objectives, Boss-HP | teilweise verifiziert. `ObjectiveDirector.ActiveObjective`, `EndBossObjective.bossHealthContainer` und `EnemyHealthContainer.IsBoss` sind belegt. Die Objective-Position ist offen. |
 | Trial Covenants, Wizard, Map | offen. `CharacterId` existiert. Die übrigen Typen nicht gelesen. |
 | Host-Erkennung (`isHost`) | verifiziert, siehe Abschnitt Spieler (`NetworkManager.IsHost`) |
 | Soft-Cap-Werte, DPS-Formeln | offen. Auch der Runtime-Dump (Schema 3) enthaelt keine Soft-Cap- oder Formeldaten. `statLimitForOffer` ist nur eine Angebotsgrenze. |
