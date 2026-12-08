@@ -84,8 +84,8 @@ public sealed class StateSnapshotData
     public object PartyLevel { get; set; }
 
     [JsonPropertyName("players")]
-    public object Players { get; set; } = Protocol.Unavailable;
+    public List<object> Players { get; set; } = new List<object>();
 
     [JsonPropertyName("entities")]
-    public object Entities { get; set; } = Protocol.Unavailable;
+    public List<object> Entities { get; set; } = new List<object>();
 }

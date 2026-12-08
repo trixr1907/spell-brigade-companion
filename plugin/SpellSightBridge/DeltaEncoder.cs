@@ -67,8 +67,6 @@ internal sealed class DeltaEncoder
             RunActive = sample.RunActive,
             Wave = sample.Wave.HasValue ? (object)sample.Wave.Value : Protocol.Unavailable,
             PartyLevel = Protocol.Unavailable,
-            Players = Protocol.Unavailable,
-            Entities = Protocol.Unavailable,
         };
     }
 
