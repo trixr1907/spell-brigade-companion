@@ -339,6 +339,31 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`,
 - Ob `RaiseOnItemPickedEvent` auf Clients ebenfalls läuft oder nur auf dem Host, ist nicht belegt. Bis dahin gilt die Auswahl als `host-only`.
 - Die Anzahl der verbleibenden Rerolls pro Spieler ist nicht belegt. `StatType.Rerolls = 17` ist nur der Stat-Name. Der Wert wird nicht angezeigt, bis ein lesbares Feld gefunden ist.
 
+## Laufzeit-Befunde (Runtime-Dump, verifiziert)
+
+Quelle: `BepInEx/config/spellsight-runtime-dump.json`, `schemaVersion` 3, `gameVersion` 1.0.2.16727, `pluginVersion` 0.1.0. Ein Run als Host im Solo-Spiel, 18 Phasen: `run_start`, 5x `store_open`, 4x `store_close`, 7x `combat_sample`, `run_end`. Ein `session_end` fehlt, weil das Spiel nicht ueber das Menue beendet wurde.
+
+- Enum `ElementType` (zur Laufzeit gelesen): `None = 0`, `Fire = 1`, `FireDouble = 2`, `Lightning = 3`, `LightningDouble = 4`, `FireLightning = 5`, `Acid = 6`, `AcidDouble = 7`, `AcidFire = 8`, `AcidLightning = 9`, `Ice = 10`, `IceDouble = 11`, `FireIce = 12`, `AcidIce = 13`, `IceLightning = 14`, `Dark = 15`, `DarkDouble = 16`, `DarkFire = 17`, `DarkLightning = 18`, `AcidDark = 19`, `DarkIce = 20`. Das sind 5 Basiselemente, 5 Doppel-Infusionen und 10 Mischungen.
+- Enum `CharacterId` (zur Laufzeit gelesen): `Reginald = 0`, `MoonMage = 1`, `SunMage = 2`, `KeyMage = 3`, `Ludwig = 4`, `Campanelli = 5`, `Hatty = 6`, `WizardKing = 7`, `StarMage = 8`, `Smithy = 9`, `BirdMage = 10`, `PlantMage = 11`, `FluteMage = 12`, `VampireMage = 13`, `BellMage = 14`, `TestCharacter = 99999`.
+- Enum `StoreGenerationType` (zur Laufzeit gelesen): `Improvement = 0`, `NewSpell = 1`, `Infusion = 2`, `Variant = 3`, `Artifact = 4`.
+- Enum `RarityType` (zur Laufzeit gelesen): `Common = 0`, `Rare = 1`, `Epic = 2`, `Legendary = 3`.
+- Enums `ChallengeType` (`Increase = 0`, `Highest = 1`) und `ChallengeCategory` (`Missions = 0`, `Wizards = 1`, `Relics = 2`, `Outfits = 3`, `Miscellaneous = 4`, `Spells = 5`, `Prestige = 6`) sind zur Laufzeit gelesen.
+- `StatType` (36 Werte), `PlayerStatus`, `RunEndReason` und `RunState` stimmen zur Laufzeit mit den statisch verifizierten Literalen ueberein.
+- Spieler: Bei `run_start` ist der `GameplayPlayer` noch nicht aufgeloest. Der Dump zeigt dann `isLocalPlayer: false`, `status: Respawning` und keine HP-Werte. Ab dem ersten `combat_sample` stehen `isLocalPlayer: true`, `Alive`, `maxHp` und `currentHp` (600/600) im Dump. Konsumenten muessen den Zustand vor dem Spawn als "noch nicht gespawnt" behandeln und duerfen ihn nicht als Tod werten.
+- Revive: Pro Spieler ist nur `revivesPerformed` belegt. `CurrentRevives` erscheint im Dump nicht, die Revive-Cores bleiben **offen**.
+- `PartyLevelManager`: `level` und `currentExperience` steigen im Run plausibel von 1 auf 6.
+- Lokaler Spieler: `selectedCharacter`, `infusedElements`, `totalCollectedArtifacts` und `attemptedRunsCount` sind lesbar. `attemptedRunsCount` springt bei `run_end` von 86 auf 87. `infusedElements` (5 Eintraege inklusive `LightningDouble` und `FireLightning`) bleibt im ganzen Run gleich. Ob das eine dauerhafte Freischaltung oder der Zustand pro Run ist, bleibt **offen**, bis ein Run mit Infusion die Liste veraendert.
+- Store: Beobachtete Typen in `itemsCurrentlyInStore` sind `SpellImprovementItem`, `CharacterImprovementItem` und `SpellItem`. Beobachtete Werte fuer `currentStoreType` sind `Improvement` und `NewSpell`. Infusions-, Varianten- und Artefakt-Stores kamen im Testlauf nicht vor.
+  - `StoreItem.BanCost` und `PinCost` waren in allen Angeboten 1.
+  - `ImprovementItem.Value` ist der Stat-Wert des Angebots (z. B. `Range` 15 Rare, `CriticalDamage` 35 Epic).
+  - `CharacterImprovementItem.statLimitForOffer` ist meist -1, bei `Luck` 25 und bei `Dodge` 75. Das ist eine Angebotsgrenze. Ob es ein Soft-Cap ist, ist **nicht belegt**.
+  - `SpellImprovementItem.Configuration` und `SpellItem.Configuration` serialisiert der Dumper nur als Typnamen `SpellConfiguration`. Eine Spell-ID ist nicht gelesen. Als Schluessel dient vorerst `TitleEntry` (z. B. `SpellName_Beam`).
+  - `rerollsRemaining` ist `unavailable`. `hasUsedRerollThisStore` und `HasRerollFinalUpgrade()` waren im ganzen Run `false`.
+  - Auf das letzte `store_open` folgte direkt `run_end` ohne `store_close`. Konsumenten muessen einen offenen Store bei Run-Ende schliessen.
+- Challenges: 149 `challengeConfigurations` und 85 Fortschrittseintraege sind lesbar. Feldwerte und Getter-Ergebnisse (`targetValue` gegen `GetTargetValue()`, `value`/`isCompleted` gegen die Getter) stimmen in allen Faellen ueberein, es gab 0 Abweichungen.
+- `run_end.runEndReason` ist im Dump `unavailable`, weil der Dumper den Grund nicht liest. Kandidat fuer einen lesenden Postfix ist `GameplayEndManager.HandleEnd(RunEndReason)` (Signatur verifiziert).
+- **Nicht im Dump enthalten:** Soft-Cap-Werte, Stichproben von `SpellAttributes.GetValue`, `StatCalculationType` und Infusions-Tabellen. Diese Punkte bleiben **offen** und werden nicht angezeigt.
+
 ## Offene Punkte (nicht implementieren, bevor sie gelesen sind)
 
 | Datenpunkt | Status |
@@ -349,9 +374,9 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`,
 | Objectives, Boss-HP | offen. `Objective`, `EndBossObjective`, `HuntTargetObjective` existieren. Felder nicht gelesen. |
 | Trial Covenants, Wizard, Map | offen. `CharacterId` existiert. Die übrigen Typen nicht gelesen. |
 | Host-Erkennung (`isHost`) | verifiziert, siehe Abschnitt Spieler (`NetworkManager.IsHost`) |
-| Soft-Cap-Werte, DPS-Formeln | offen |
+| Soft-Cap-Werte, DPS-Formeln | offen. Auch der Runtime-Dump (Schema 3) enthaelt keine Soft-Cap- oder Formeldaten. `statLimitForOffer` ist nur eine Angebotsgrenze. |
 | Friendly-Fire-Flag pro Ereignis | offen |
 | Status-Timer | offen |
-| Quest-/Achievement-Fortschritt | offen. `ChallengeManager.ProgressForChallenges` ist verifiziert, die Zuordnung zu Quests noch nicht. |
+| Quest-/Achievement-Fortschritt | teilweise verifiziert. 149 Challenge-Konfigurationen und 85 Fortschrittseintraege sind zur Laufzeit lesbar und konsistent. Die Zuordnung zu Wizard, Map und Covenant ist offen. |
 
 Nicht verfügbare Werte melden die Plugin-Nachrichten als `unavailable` bzw. `host-only`. Es gibt keine Schätzungen und keine Fallback-Werte.
