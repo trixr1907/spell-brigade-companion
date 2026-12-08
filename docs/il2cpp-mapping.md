@@ -117,7 +117,10 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
 - `RunManager : NetworkSingleton<RunManager>`
   - `NetworkVariable<int> CurrentWave`, `NetworkVariable<int> CycleNumber`
   - `Action<int> OnCycleStarted`
-  - Weitere Mitglieder **offen** (Ausgabe abgeschnitten)
+  - `bool runHasStarted { get; set; }` (verifiziert)
+  - `float currentRunTimeInSeconds { get; set; }`, `float currentCycleTimeInSeconds { get; set; }`, `float currentProgress { get; set; }`
+  - `int GetCurrentWave()`, `int GetCurrentCycle()`, `float GetCurrentRunTimeInSeconds()`, `float GetCurrentProgress()`
+  - Quelle: `Runtime.dll`, Typ `RunManager`, geprüft mit `tools/inspect-interop` (Typ-Dump ohne Methodenkörper). Die Sichtbarkeit der Setter steht im Dump nicht.
 - `PartyLevelManager : NetworkSingleton<PartyLevelManager>`
   - `int level { get; set; }`, `NetworkVariable<float> currentExperience`
   - `Action OnLevelUp`, `Action<PartyLevelState> OnExperienceChanged`
