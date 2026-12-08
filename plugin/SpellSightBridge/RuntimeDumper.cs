@@ -26,7 +26,8 @@ namespace SpellSightBridge;
 // Nicht lesbare Werte werden als {"status":"unavailable"} markiert.
 public sealed class RuntimeDumper : IDisposable
 {
-    private const int DocumentSchemaVersion = 3;
+    // 4: PlayerInfo.position (GameplayPlayerIdentity.CurrentPlayerPosition) als Positions-Probe.
+    private const int DocumentSchemaVersion = 4;
     private const float CombatSampleIntervalSeconds = 15f;
     private const int MaxCombatSamplesPerRun = 20;
     private const int MaxPhasesPerSession = 400;
@@ -299,6 +300,8 @@ public sealed class RuntimeDumper : IDisposable
                     IsLocalPlayer = gp != null && SafeRead(() => gpm.IsPlayerLocalPlayer(gp)),
                     MaxHp = gp == null ? null : SafeRead(() => (float?)gp.healthContainer?.MaxHealth),
                     CurrentHp = gp == null ? null : SafeRead(() => (float?)gp.healthContainer?.CurrentHealth),
+                    // Positions-Probe fuer die Achsenzuordnung Vector3 -> Vec2 (Welle 2). Nur Getter.
+                    Position = (object)SafeRead(() => ToVec3(id.CurrentPlayerPosition)) ?? Protocol.Unavailable,
                 });
             }
             return result;
@@ -661,6 +664,12 @@ public sealed class RuntimeDumper : IDisposable
         try { return v?.Value; }
         catch { return null; }
     }
+
+    // Kopiert einen Vector3 in ein flaches DTO. Es werden nur die Komponenten gelesen.
+    private static RuntimeDump.Vec3Info ToVec3(Vector3 v)
+    {
+        return new RuntimeDump.Vec3Info { X = v.x, Y = v.y, Z = v.z };
+    }
 }
 
 // ---------------------------------------------------------------- DTOs (JSON-Output)
@@ -796,5 +805,14 @@ public static class RuntimeDump
         [JsonPropertyName("isLocalPlayer")] public bool IsLocalPlayer { get; set; }
         [JsonPropertyName("maxHp")] public float? MaxHp { get; set; }
         [JsonPropertyName("currentHp")] public float? CurrentHp { get; set; }
+        // GameplayPlayerIdentity.CurrentPlayerPosition als Vec3Info, sonst {"status":"unavailable"}.
+        [JsonPropertyName("position")] public object Position { get; set; } = Protocol.Unavailable;
+    }
+
+    public sealed class Vec3Info
+    {
+        [JsonPropertyName("x")] public float X { get; set; }
+        [JsonPropertyName("y")] public float Y { get; set; }
+        [JsonPropertyName("z")] public float Z { get; set; }
     }
 }
