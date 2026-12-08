@@ -114,6 +114,7 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
 
 ## Run, Level, Store, Challenges
 
+- `NetworkSingleton<T>` (Typ `NetworkSingleton\`1` in `Runtime.dll`, Dump mit `tools/inspect-interop`, Muster `^NetworkSingleton`): `static T Instance { get; }` (Getter öffentlich, Setter privat). Die Abfrage `RunManager.Instance` nutzt diese geerbte Property.
 - `RunManager : NetworkSingleton<RunManager>`
   - `NetworkVariable<int> CurrentWave`, `NetworkVariable<int> CycleNumber`
   - `Action<int> OnCycleStarted`
