@@ -39,6 +39,25 @@ public class Plugin : BasePlugin
             Log.LogWarning("Hook auf GameplayEndManager.HandleEnd fehlgeschlagen, endReason bleibt aus: " + ex.GetType().Name + ": " + ex.Message);
         }
 
+        // Lesende Postfixe fuer combat_event. Jeder Hook wird einzeln gepatcht, ein Fehlschlag laesst den Rest laufen.
+        CombatHook.EnemyHookActive = TryPatch(typeof(EnemyDamageHook), "EnemyHealthContainer.TakeDamage");
+        CombatHook.PlayerHookActive = TryPatch(typeof(PlayerDamageHook), "PlayerHealthContainer.TakeDamage");
+
         Log.LogInfo(NAME + " geladen. Bridge-Poller aktiv.");
+    }
+
+    private static bool TryPatch(Type patchClass, string target)
+    {
+        try
+        {
+            new Harmony(GUID).CreateClassProcessor(patchClass).Patch();
+            Log.LogInfo("Lesender Hook aktiv: " + target + " (Postfix).");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning("Hook auf " + target + " fehlgeschlagen: " + ex.GetType().Name + ": " + ex.Message);
+            return false;
+        }
     }
 }

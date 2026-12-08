@@ -114,6 +114,48 @@ public sealed class StateSnapshotData
     public List<object> Entities { get; set; } = new List<object>();
 }
 
+// $defs/CombatEvent in protocol/schema.json. targetId nur bei Friendly Fire (getroffener Spieler).
+// isDot, isBoss, targetType und pos sind nicht verifiziert und bleiben unavailable.
+public sealed class CombatEventData
+{
+    [JsonPropertyName("kind")]
+    public string Kind { get; set; }
+
+    [JsonPropertyName("sourceId")]
+    public string SourceId { get; set; }
+
+    [JsonPropertyName("targetId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string TargetId { get; set; }
+
+    [JsonPropertyName("targetType")]
+    public object TargetType { get; set; } = Protocol.Unavailable;
+
+    [JsonPropertyName("spell")]
+    public object Spell { get; set; } = Protocol.Unavailable;
+
+    [JsonPropertyName("element")]
+    public object Element { get; set; } = Protocol.Unavailable;
+
+    [JsonPropertyName("amount")]
+    public double Amount { get; set; }
+
+    [JsonPropertyName("isCrit")]
+    public bool IsCrit { get; set; }
+
+    [JsonPropertyName("isDot")]
+    public object IsDot { get; set; } = Protocol.Unavailable;
+
+    [JsonPropertyName("isBoss")]
+    public object IsBoss { get; set; } = Protocol.Unavailable;
+
+    [JsonPropertyName("isFriendlyFire")]
+    public object IsFriendlyFire { get; set; } = Protocol.Unavailable;
+
+    [JsonPropertyName("pos")]
+    public object Pos { get; set; } = Protocol.Unavailable;
+}
+
 // run_lifecycle laut protocol/schema.json. endReason erlaubt nur die vier Enum-Werte und wird
 // weggelassen, wenn kein HandleEnd-Aufruf beobachtet wurde.
 public sealed class RunLifecycleData

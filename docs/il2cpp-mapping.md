@@ -64,8 +64,36 @@ Legende:
   - `Action<float, DamageInfo> OnHealthLostOnOwner { get; set; }`, `Action<bool, DamageInfo> OnHealthDepleted { get; set; }`
   - weitere Felder (u. a. `DamageResistance`, `LastDamageInfo`, `DepletionState`) sind im Dump belegt, aber hier nicht einzeln gelistet.
 
-Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
-`isFriendlyFire` pro Ereignis gesetzt wird, ist **offen**.
+Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert, wird aber nicht genutzt.
+
+### combat_event-Hooks (Welle 2, verifiziert im Interop-Dump `sb-all-runtime.txt`)
+
+- `EnemyHealthContainer : HealthContainer`
+  - `void TakeDamage(float amount, DamageInfo damageInfo, bool hitIsCritical)` (einzige Ueberladung)
+  - `void RecordEnemyDamageDealt(float amount, DamageInfo damageSource)` (nicht gehookt)
+- `PlayerHealthContainer : HealthContainer`
+  - `void TakeDamage(float amount, DamageInfo damageSource, bool hitIsCritical)` (einzige Ueberladung)
+- Parameternamen weichen ab, die Postfixe binden daher ueber `__0`, `__1`, `__2` (`CombatHook.cs`).
+- Ableitung im Plugin:
+  - `kind = "damage"`: `PlayerDamageInfo` trifft `EnemyHealthContainer`.
+  - `kind = "friendly_fire"`, `isFriendlyFire = true`: `PlayerDamageInfo` trifft `PlayerHealthContainer`;
+    `targetId = NetworkBehaviour.OwnerClientId` des Opfers.
+  - `sourceId = PlayerDamageInfo.OwnerClientId`, `spell = PlayerSpellDamageInfo.Spell`,
+    `element = DamageInfo.Element`, `isCrit = hitIsCritical`, `amount` = an TakeDamage uebergebener Wert.
+  - Verworfen: Quellen ohne `PlayerDamageInfo` (Gegner/Umgebung, keine ClientId) und Selbsttreffer.
+- Unbelegt, bleibt `unavailable`: `isDot`, `isBoss`, `targetType`, `pos`.
+- **Offen:** Ob `amount` vor oder nach Ruestung/Immunitaet liegt und ob `EffectiveDamageDone` im Postfix
+  gesetzt ist. Ob `TakeDamage` auf jedem Client oder nur auf dem Host laeuft.
+
+### Radar / tick_delta (Welle 2, Stand)
+
+- `Enemy : NetworkBehaviour` mit statischer Liste `List<Enemy> AllEnemies { get; }`.
+- `struct EnemyMovementSnapshot`: `ushort EnemyId`, `ushort Tick`, `Vector3 Position`, `Quaternion Rotation`.
+- Keine Spiel-Hilfsmethode fuer Vector3 -> Vector2 (Suche nach XZ/Flatten/ToVector2 ohne Treffer),
+  keine Positionen im Runtime-Dump.
+- **Offen:** Achsenzuordnung Vector3 -> Vec2. `Entity.pos` ist im Schema Pflicht und nicht `unavailable`,
+  daher bleiben `entitiesUpserted` leer und `players[].pos` `unavailable`, bis ein lesender
+  Positions-Probe im RuntimeDumper die konstante Achse belegt.
 
 ## Spieler
 

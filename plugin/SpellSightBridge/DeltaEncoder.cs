@@ -140,6 +140,19 @@ internal sealed class DeltaEncoder
         // Spielerliste aus GameplayPlayerManager.Identities (PlayerReader.cs). pos ist bis Welle 2 unavailable.
         capabilities["players"] = "available";
 
+        // combat_event aus lesenden TakeDamage-Postfixen (CombatHook.cs). Nur melden, wenn der Patch aktiv ist.
+        // isDot, isBoss, targetType und pos bleiben darin unavailable.
+        if (CombatHook.EnemyHookActive)
+        {
+            capabilities["combatEvents"] = "available";
+        }
+
+        // Friendly Fire: PlayerDamageInfo als Quelle auf PlayerHealthContainer.TakeDamage.
+        if (CombatHook.PlayerHookActive)
+        {
+            capabilities["friendlyFire"] = "available";
+        }
+
         return new HelloData
         {
             IsHost = sample.IsHost,
@@ -312,6 +325,52 @@ internal sealed class DeltaEncoder
               .Append(p.RevivesPerformed).Append(';');
         }
         return sb.ToString();
+    }
+
+    // Werte von $defs/SpellType in protocol/schema.json (1:1 wie Interop-Enum SpellType).
+    private static readonly HashSet<string> KnownSpellTypes = new()
+    {
+        "Orb", "Boomerang", "EnergyZone", "Laser", "Proximity", "Shotgun", "Rifle",
+        "Smg", "Trail", "BombLauncher", "FallingStar", "Mine", "Fence", "Beam",
+        "Arrow", "Plant", "Summon", "Slash", "Meteor", "Book", "Bell",
+    };
+
+    // Kodiert ein Combat-Event. Vor dem hello wird nichts gesendet, das Event verfaellt.
+    public string EncodeCombat(RawCombatEvent combat)
+    {
+        if (combat == null || !_helloSent)
+        {
+            return null;
+        }
+
+        if (combat.Kind != "damage" && combat.Kind != "friendly_fire")
+        {
+            return null;
+        }
+
+        if (float.IsNaN(combat.Amount) || float.IsInfinity(combat.Amount) || combat.Amount < 0f)
+        {
+            return null;
+        }
+
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var data = new CombatEventData
+        {
+            Kind = combat.Kind,
+            SourceId = combat.SourceId.ToString(inv),
+            TargetId = combat.TargetId.HasValue ? combat.TargetId.Value.ToString(inv) : null,
+            Spell = combat.Spell != null && KnownSpellTypes.Contains(combat.Spell)
+                ? (object)combat.Spell
+                : Protocol.Unavailable,
+            Element = combat.Element != null && DraftReader.IsKnownElement(combat.Element)
+                ? (object)combat.Element
+                : Protocol.Unavailable,
+            Amount = combat.Amount,
+            IsCrit = combat.IsCrit,
+            IsFriendlyFire = combat.Kind == "friendly_fire",
+        };
+
+        return Wrap("combat_event", data, combat.T);
     }
 
     private string Wrap<TData>(string type, TData data, double timestamp)

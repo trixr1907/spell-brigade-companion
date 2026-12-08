@@ -15,6 +15,7 @@ public sealed class BridgeClient : IDisposable
     private const string ServerUri = "ws://127.0.0.1:19420/ws";
     private const int IdlePollMs = 20;
     private const int MaxQueuedSamples = 64;
+    private const int MaxCombatPerLoop = 128;
     private const int BackoffMinMs = 1_000;
     private const int BackoffMaxMs = 30_000;
 
@@ -49,6 +50,12 @@ public sealed class BridgeClient : IDisposable
 
     public void Dispose() => Stop();
 
+    private static Task SendAsync(ClientWebSocket ws, string message, CancellationToken ct)
+    {
+        var bytes = Encoding.UTF8.GetBytes(message);
+        return ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct);
+    }
+
     private async Task RunLoop(CancellationToken ct)
     {
         int delayMs = BackoffMinMs;
@@ -66,20 +73,31 @@ public sealed class BridgeClient : IDisposable
 
                 while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
                 {
-                    if (!_queue.TryDequeue(out var sample))
+                    bool worked = false;
+
+                    // Combat-Events zuerst, pro Durchlauf begrenzt, damit Samples nicht verhungern.
+                    for (int i = 0; i < MaxCombatPerLoop && CombatHook.TryDequeue(out var combat); i++)
                     {
-                        await Task.Delay(IdlePollMs, ct).ConfigureAwait(false);
-                        continue;
+                        worked = true;
+                        var combatMessage = _encoder.EncodeCombat(combat);
+                        if (combatMessage != null)
+                        {
+                            await SendAsync(ws, combatMessage, ct).ConfigureAwait(false);
+                        }
                     }
 
-                    foreach (var message in _encoder.Encode(sample))
+                    if (_queue.TryDequeue(out var sample))
                     {
-                        var bytes = Encoding.UTF8.GetBytes(message);
-                        await ws.SendAsync(
-                            new ArraySegment<byte>(bytes),
-                            WebSocketMessageType.Text,
-                            endOfMessage: true,
-                            ct).ConfigureAwait(false);
+                        worked = true;
+                        foreach (var message in _encoder.Encode(sample))
+                        {
+                            await SendAsync(ws, message, ct).ConfigureAwait(false);
+                        }
+                    }
+
+                    if (!worked)
+                    {
+                        await Task.Delay(IdlePollMs, ct).ConfigureAwait(false);
                     }
                 }
             }

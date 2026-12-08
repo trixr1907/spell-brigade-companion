@@ -34,10 +34,16 @@ public sealed class RawSample
 // Liest ausschließlich Symbole, die in docs/il2cpp-mapping.md verifiziert sind
 // (Version 1.0.2.16727). Nicht verifizierte Felder werden später als
 // {"status":"unavailable"} gesendet. Es wird nichts geschätzt.
+// Gemeinsame Zeitbasis fuer Samples und Combat-Events, damit t im Envelope vergleichbar bleibt.
+internal static class BridgeClock
+{
+    private static readonly Stopwatch Clock = Stopwatch.StartNew();
+
+    internal static double Now => Clock.Elapsed.TotalSeconds;
+}
+
 public sealed class StateReader
 {
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
-
     public void DiscoverAndLog()
     {
         Plugin.Log.LogInfo("StateReader aktiv. Nicht verifizierte Felder werden als unavailable gesendet.");
@@ -46,7 +52,7 @@ public sealed class StateReader
     // Läuft auf dem Unity-Main-Thread. Kopiert nur Werte in ein flaches DTO, ohne Serialisierung.
     public RawSample Sample()
     {
-        var sample = new RawSample { T = _clock.Elapsed.TotalSeconds };
+        var sample = new RawSample { T = BridgeClock.Now };
 
         // Vor dem Netzwerk-Check lesen: Endet der Run durch Verlassen der Session, braucht run_end den Grund trotzdem.
         sample.EndSignal = EndHook.Signal;
