@@ -9,20 +9,12 @@ import {
   onDisconnected,
   parseProtocolMessage,
 } from '../lib/liveStore';
-import type { ConnectionStatus, LiveState, RunLifecycleData } from '../lib/liveStore';
-import { saveRun, toRunPlayer } from '../lib/debriefStore';
-import type { NewLiveRun, DraftChoice } from '../lib/debriefStore';
-import {
-  EMPTY_RUN_AGGREGATE,
-  addCombatEvent,
-  beginRun,
-  friendlyFireEntries,
-  markTime,
-  partyDps,
-  playerDamage,
-  playerDps,
-} from '../lib/runTelemetry';
+import type { ConnectionStatus, LiveState } from '../lib/liveStore';
+import { saveRun } from '../lib/debriefStore';
+import { EMPTY_RUN_AGGREGATE } from '../lib/runTelemetry';
 import type { RunAggregate } from '../lib/runTelemetry';
+import { EMPTY_TRACKER, buildNewLiveRun, trackMessage } from '../lib/runRecorder';
+import type { FinishedRun, RunTracker } from '../lib/runRecorder';
 
 export interface BridgeState {
   /** Plugin ist über WebSocket verbunden */
@@ -41,24 +33,13 @@ export interface BridgeState {
   historyVersion: number;
 }
 
-/** Laufzeit-Tracking, das nicht Teil des Protokoll-Zustands ist (nur für die Run-Historie). */
-interface RunTracker {
-  /** Lokale Wanduhr (Unix-Sekunden) beim run_start; null, wenn kein Start gesehen wurde. */
-  startedAt: number | null;
-  draftChoices: DraftChoice[];
-  /** Aggregation aller combat_event-Nachrichten des laufenden Runs (Sensorzeit). */
-  agg: RunAggregate;
-}
-
-const EMPTY_TRACKER: RunTracker = { startedAt: null, draftChoices: [], agg: EMPTY_RUN_AGGREGATE };
-
 /**
  * React-Hook, der die WebSocket-Bridge-Events vom Rust-Backend empfängt.
  * Nachrichten im Protokoll v1 (protocol/schema.json) laufen durch den Reducer in
  * `lib/liveStore`. Alle anderen Nachrichten gelten weiterhin als Legacy-`PluginGameState`.
  *
  * Bei `run_lifecycle` mit `event === "run_end"` wird der abgeschlossene Run automatisch
- * in SQLite gespeichert (via `live_run_save`).
+ * in SQLite gespeichert (via `live_run_save`). Die Erfassung steckt in `lib/runRecorder`.
  */
 export function useBridge(): BridgeState {
   const [connected, setConnected] = useState(false);
@@ -109,44 +90,18 @@ export function useBridge(): BridgeState {
           if (msg) {
             const prev = liveRef.current;
             const next = applyMessage(prev, msg, now);
+            const step = trackMessage(trackerRef.current, prev, msg, now);
+            trackerRef.current = step.tracker;
 
-            if (msg.type === 'run_lifecycle') {
-              if (msg.data.event === 'run_start') {
-                trackerRef.current = {
-                  startedAt: now / 1000,
-                  draftChoices: [],
-                  agg: beginRun(msg.t),
-                };
-              } else if (msg.data.event === 'run_end') {
-                const tracker: RunTracker = {
-                  ...trackerRef.current,
-                  agg: markTime(trackerRef.current.agg, msg.t),
-                };
-                // persistRunEnd fängt eigene Fehler ab und lehnt nie ab.
-                void persistRunEnd(next, msg.data, tracker, now / 1000).then(() => {
-                  if (!cancelled) setHistoryVersion((v) => v + 1);
-                });
-                trackerRef.current = EMPTY_TRACKER;
-              }
-            } else if (msg.type === 'combat_event') {
-              trackerRef.current = {
-                ...trackerRef.current,
-                agg: addCombatEvent(trackerRef.current.agg, msg.t, msg.data),
-              };
-            } else if (msg.type === 'draft_state') {
-              // Wahl erfassen, sobald der Draft von "offen" auf "gewählt" wechselt.
-              const wasOpen = prev.draft === null || prev.draft.chosenIndex === null;
-              const choice = pickedChoice(msg.data);
-              if (wasOpen && choice) {
-                trackerRef.current = {
-                  ...trackerRef.current,
-                  draftChoices: [...trackerRef.current.draftChoices, choice],
-                };
-              }
+            if (step.finished) {
+              // persistRunEnd fängt eigene Fehler ab und lehnt nie ab.
+              void persistRunEnd(next, step.finished).then(() => {
+                if (!cancelled) setHistoryVersion((v) => v + 1);
+              });
             }
 
             commit(next);
-            setRun(trackerRef.current.agg);
+            setRun(step.tracker.agg);
           } else {
             setGameState(payload.data as PluginGameState);
           }
@@ -179,76 +134,16 @@ export function useBridge(): BridgeState {
   };
 }
 
-/* ------------------------------------------------------------------ */
-/* Interne Helfer                                                      */
-/* ------------------------------------------------------------------ */
-
-/** Liest einen Wert aus einem `Maybe<T>`: Unavailable-Marker (Objekt mit `status`) wird zu null. */
-function plain<T>(value: T | { status: string } | null | undefined): T | null {
-  if (value === null || value === undefined) return null;
-  if (typeof value === 'object' && 'status' in (value as object)) return null;
-  return value as T;
-}
-
-/** Baut aus einem `draft_state` mit gewähltem Index den Verlaufseintrag. */
-function pickedChoice(draft: NonNullable<LiveState['draft']>): DraftChoice | null {
-  if (draft.chosenIndex === null || draft.chosenIndex === undefined) return null;
-  const offer = (draft.offers ?? []).find((o) => o.index === draft.chosenIndex);
-  if (!offer) return null;
-  const storeType = plain(draft.storeType);
-  const element = plain(offer.element);
-  return {
-    storeType: typeof storeType === 'string' ? storeType : null,
-    chosenTitle: offer.titleEntry ?? '',
-    chosenElement: typeof element === 'string' && element !== 'None' ? element : null,
-  };
-}
-
 /**
- * Baut aus dem Live-Zustand, dem run_end-Payload und der Run-Aggregation einen NewLiveRun
- * und speichert ihn. Fehler werden nur geloggt; der Run fehlt dann in der Historie,
- * die UI bleibt unberührt.
- *
- * Schaden, DPS und Friendly Fire stammen aus `tracker.agg` (alle combat_event-Nachrichten
- * des Runs, Zeitfenster in Sensorzeit). Ohne Kampfereignisse bleiben sie 0.
+ * Speichert einen abgeschlossenen Run. Fehler werden nur geloggt; der Run fehlt dann in
+ * der Historie, die UI bleibt unberührt.
  */
-async function persistRunEnd(
-  state: LiveState,
-  lc: RunLifecycleData,
-  tracker: RunTracker,
-  endedAt: number,
-): Promise<void> {
+async function persistRunEnd(state: LiveState, finished: FinishedRun): Promise<void> {
   try {
-    const startedAt = tracker.startedAt ?? endedAt;
-    const gameVersion =
-      typeof state.hello?.gameVersion === 'string' ? state.hello.gameVersion : 'unknown';
-
-    const agg = tracker.agg;
-    const players = Object.values(state.players).map((p) =>
-      toRunPlayer(p, playerDamage(agg, p.id), playerDps(agg, p.id)),
-    );
-    const map = plain(lc.map);
-    const wizard = plain(lc.wizard);
-
-    const run: NewLiveRun = {
-      startedAt,
-      endedAt,
-      gameVersion,
-      map: typeof map === 'string' ? map : null,
-      wizard: typeof wizard === 'string' ? wizard : null,
-      wavesReached: typeof lc.wave === 'number' ? lc.wave : plain<number>(state.wave),
-      endReason: lc.endReason ?? null,
-      runState: lc.runState ?? null,
-      partyDps: partyDps(agg),
-      totalDamage: agg.totalDamage,
-      players,
-      friendlyFire: friendlyFireEntries(agg),
-      draftHistory: tracker.draftChoices,
-    };
-
+    const run = buildNewLiveRun(state, finished);
     const id = await saveRun(run);
     if (id !== null) {
-      console.info(`[useBridge] Run #${id} gespeichert (${gameVersion})`);
+      console.info(`[useBridge] Run #${id} gespeichert (${run.gameVersion})`);
     }
   } catch (err) {
     console.warn('[useBridge] persistRunEnd fehlgeschlagen:', err);
