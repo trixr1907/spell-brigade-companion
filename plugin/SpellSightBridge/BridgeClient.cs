@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
@@ -7,19 +8,27 @@ using System.Threading.Tasks;
 
 namespace SpellSightBridge;
 
+// Nimmt flache Samples vom Main-Thread entgegen (lock-free ConcurrentQueue),
+// kodiert sie im Hintergrund und sendet sie über den lokalen WebSocket.
 public sealed class BridgeClient : IDisposable
 {
     private const string ServerUri = "ws://127.0.0.1:19420/ws";
     private const int ReconnectDelayMs = 3000;
-    private const int SendPollMs = 50;
+    private const int IdlePollMs = 20;
+    private const int MaxQueuedSamples = 64;
 
-    private readonly ConcurrentQueue<string> _queue = new();
+    private readonly ConcurrentQueue<RawSample> _queue = new();
+    private readonly DeltaEncoder _encoder = new();
     private CancellationTokenSource _cts;
     private Task _task;
 
-    public void Send(string json)
+    // Aufruf vom Main-Thread. Ohne Verbindung bleibt die Queue begrenzt, der älteste Sample fällt weg.
+    public void Enqueue(RawSample sample)
     {
-        _queue.Enqueue(json);
+        _queue.Enqueue(sample);
+        while (_queue.Count > MaxQueuedSamples && _queue.TryDequeue(out _))
+        {
+        }
     }
 
     public void Start()
@@ -52,21 +61,24 @@ public sealed class BridgeClient : IDisposable
                 ws = new ClientWebSocket();
                 await ws.ConnectAsync(new Uri(ServerUri), ct).ConfigureAwait(false);
                 Plugin.Log.LogInfo("BridgeClient: SpellSight verbunden!");
+                _encoder.Reset();
 
                 while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
                 {
-                    if (_queue.TryDequeue(out var msg))
+                    if (!_queue.TryDequeue(out var sample))
                     {
-                        var bytes = Encoding.UTF8.GetBytes(msg);
+                        await Task.Delay(IdlePollMs, ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    foreach (var message in _encoder.Encode(sample))
+                    {
+                        var bytes = Encoding.UTF8.GetBytes(message);
                         await ws.SendAsync(
                             new ArraySegment<byte>(bytes),
                             WebSocketMessageType.Text,
                             endOfMessage: true,
                             ct).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        await Task.Delay(SendPollMs, ct).ConfigureAwait(false);
                     }
                 }
             }
@@ -76,7 +88,7 @@ public sealed class BridgeClient : IDisposable
             }
             catch (Exception ex)
             {
-                Plugin.Log.LogDebug("BridgeClient: " + ex.GetType().Name + ": " + ex.Message);
+                LogThrottle.Warn("bridge", "BridgeClient: " + ex.GetType().Name + ": " + ex.Message);
             }
             finally
             {

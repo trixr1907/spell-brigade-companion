@@ -5,18 +5,17 @@ namespace SpellSightBridge;
 
 public class Poller : MonoBehaviour
 {
-    private static Poller _instance;
+    // 10 Hz. Der Main-Thread kopiert nur Werte, die Serialisierung läuft im Hintergrund.
+    private const float SampleIntervalSeconds = 0.1f;
 
     private BridgeClient _client;
     private StateReader _reader;
     private float _timer;
-    private int _lastHash;
 
     public Poller(IntPtr ptr) : base(ptr) { }
 
     private void Awake()
     {
-        _instance = this;
         _client = new BridgeClient();
         _reader = new StateReader();
         _client.Start();
@@ -25,26 +24,19 @@ public class Poller : MonoBehaviour
 
     private void Update()
     {
-        _timer += Time.deltaTime;
-        if (_timer < 0.5f) return;
+        _timer += Time.unscaledDeltaTime;
+        if (_timer < SampleIntervalSeconds) return;
         _timer = 0f;
 
         if (_client == null || _reader == null) return;
 
         try
         {
-            var json = _reader.ReadJson();
-            if (json == null) return;
-
-            var hash = json.GetHashCode();
-            if (hash == _lastHash) return;
-            _lastHash = hash;
-
-            _client.Send(json);
+            _client.Enqueue(_reader.Sample());
         }
         catch (Exception ex)
         {
-            Plugin.Log.LogWarning("Poller.Update: " + ex.Message);
+            LogThrottle.Warn("poller", "Poller.Update: " + ex.GetType().Name + ": " + ex.Message);
         }
     }
 
@@ -53,6 +45,5 @@ public class Poller : MonoBehaviour
         _client?.Stop();
         _client = null;
         _reader = null;
-        if (_instance == this) _instance = null;
     }
 }
