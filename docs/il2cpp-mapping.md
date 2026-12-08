@@ -259,6 +259,45 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`.
 - Enum `World : System.Enum` (verifiziert, Quelle `Networking.Shared.dll`): `VerdantMeadows = 0`, `CrystalFrostlands = 1`, `ScorchedAbyss = 2`, `AstralPlanes = 3`.
 - Enum `Difficulty : System.Enum` (verifiziert, Quelle `Networking.Shared.dll`): `Normal = 0`, `Hard = 1`, `Nightmare = 2`.
 
+## Draft und Store (verifiziert, Phase 1)
+
+Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`, Typen `StoreManager`, `IReroller`, `ImprovementItem`, `CharacterImprovementItem`, `SpellImprovementItem`, `SpellInfusionData`, `ArtifactItem`, `StoreType`.
+
+- Enum `StoreType : System.Enum` (verifiziert): `LevelUp = 0`, `Infusion = 1`, `Variant = 2`, `Artifact = 3`, `Debug = 4`. Er ist nicht identisch mit `StoreGenerationType`.
+- `StoreManager : NetworkSingleton<StoreManager>` (verifiziert). Die Instanz kommt über die statische Property `Instance` der Basisklasse `NetworkSingleton<T>`.
+  - `StoreGenerationType CurrentStoreType { get; }`. Der Dump meldet am Interface `set=False` und an der Klasse `set=True`. Das Plugin verwendet nur den Getter.
+  - `void OfferStoreToAllPlayers(StoreType storeType)`
+  - `bool IsFirstPlayerToChooseItem()`
+  - `List<StoreItem> itemsCurrentlyInStore { get; set; }` (Il2CppSystem.Collections.Generic.List)
+  - `List<ulong> playersWhoHaveMadeAChoice { get; set; }` (Il2CppSystem.Collections.Generic.List)
+  - `bool IsShopPanelActive { get; set; }`
+  - `Action OnEnterStore`, `Action OnExitStore`, `Action OnStoreNotRerolled`, `Action OnRerolled` (Il2CppSystem.Action, Getter und Setter)
+  - `bool HasPlayersLeftToChoose()`
+  - `int GetPlayersLeftToChooseCount()`
+  - `bool IsPlayerLeftToChoose(ulong clientId)`
+  - `IReroller GetReroller()`
+  - `void UseReroll()`
+- `IReroller` (verifiziert): `bool CanReroll()`, `bool RerollsAreAvailable()`, `string GetRerollInfoParameter()`, `string GetInfoTerm()`, `void UseReroll()`, `void ResetAfterStore()`
+- `ImprovementItem : StoreItem` (verifiziert): `StatType Stat`, `float Value`, `RarityType Rarity` (je nur get)
+- `CharacterImprovementItem : ImprovementItem` (verifiziert): `float statLimitForOffer { get; set; }`, `UnityEngine.Sprite Icon` (get)
+- `SpellImprovementItem : ImprovementItem` (verifiziert): `SpellConfiguration Configuration` (get)
+- `SpellInfusionData : StoreItemData` (verifiziert): `ElementType Element { get; set; }`, `SpellConfiguration Configuration { get; set; }`
+- `ArtifactItem : StoreItem` (verifiziert): `ArtifactData Data` (get), `UnityEngine.Sprite Icon` (get)
+
+- `bool hasUsedRerollThisStore { get; set; }` auf `StoreManager` (verifiziert). Der Wert zeigt nur, ob in diesem Store bereits gerollt wurde. Er ist kein Zähler der verbleibenden Rerolls.
+- `void RaiseOnItemPickedEvent(StoreItem chosenItem)` auf `StoreManager` (verifiziert, Signatur aus dem Dump). Das ist der Kandidat für den lesenden Postfix-Hook auf die Auswahl.
+- Weitere verifizierte Auswahl-Methoden auf `StoreManager` (Signaturen aus dem Dump): `void ChooseShopItem(StoreItem chosenItem)`, `void ChooseSpell(SpellItem spell)`, `void ChooseSpellImprovement(SpellImprovementItem spellImprovement)`, `void ChooseSpellInfusion(SpellInfusionItem spellInfusion)`, `void ChooseSpellVariant(SpellVariantItem spellVariant)`, `void ChooseCharacterImprovement(CharacterImprovementItem characterImprovement)`, `void ChooseArtifact(ArtifactItem artifactItem)`, `void ChooseRevive()`.
+- Reroll-Status auf `StoreManager` (verifiziert): `void ResetReroll()`, `bool HasRerollFinalUpgrade()`, `void CheckForUsedImprovementRerolls()`.
+- Spieler-Auswahl-Status auf `StoreManager` (verifiziert): `List<ulong> GetPlayersLeftToChoose()`, `void SetChoiceCompleted()`, `void RemovePlayerFromChoosing(ulong clientId)`, `void ForceChoiceForRemainingPlayers()`.
+- Rpc-Methoden auf `StoreManager` (verifiziert, nur Namen und Signaturen): `void EnterStoreRpc(StoreType storeType, int partyLevel)`, `void CloseStoreRpc()`, `void ExitStoreRpc()`, `void SetChoiceCompletedOnServerRpc(ulong clientId)`, `void ForceChoiceOnClientsRpc(Unity.Netcode.RpcParams _)`, `void SetChoosingPlayersRpc(ulong[] clientIds)`, `void WarnAboutKickOnClientsRpc(Unity.Netcode.RpcParams _)`, `void ShutdownOnClientsRpc(Unity.Netcode.RpcParams _)`. Die `Choose*`-Methoden und `RaiseOnItemPickedEvent` sind im Dump keine Rpc-Methoden.
+- Ob die `Choose*`-Methoden und `RaiseOnItemPickedEvent` auf Clients laufen, ist nicht belegt. Bis dahin gilt die Auswahl als `host-only`.
+- Die Parametertypen `SpellItem`, `SpellInfusionItem` und `SpellVariantItem` der `Choose*`-Methoden sind noch nicht einzeln ausgelesen. Sie dürfen im Plugin erst verwendet werden, wenn ihre Member im Dump stehen.
+- `IEnumerator HandleMultiplayerStoreSelection()` auf `StoreManager` (verifiziert). Der Hook darauf ist nicht vorgesehen, weil es eine Coroutine ist.
+
+**Offen:**
+- Ob `RaiseOnItemPickedEvent` auf Clients ebenfalls läuft oder nur auf dem Host, ist nicht belegt. Bis dahin gilt die Auswahl als `host-only`.
+- Die Anzahl der verbleibenden Rerolls pro Spieler ist nicht belegt. `StatType.Rerolls = 17` ist nur der Stat-Name. Der Wert wird nicht angezeigt, bis ein lesbares Feld gefunden ist.
+
 ## Offene Punkte (nicht implementieren, bevor sie gelesen sind)
 
 | Datenpunkt | Status |
