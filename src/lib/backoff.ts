@@ -1,6 +1,8 @@
 /**
  * Exponentielles Backoff für Reconnects: base · 2^attempt, gedeckelt bei max.
- * Gleiche Parameter wie bridge.rs (500 ms bis 10 s).
+ * Gleiche Parameter wie das Bind-Backoff in bridge.rs (500 ms bis 10 s).
+ * Verwendet vom Browser-Fallback in src/platform/bridgeSource.ts.
+ * Das BepInEx-Plugin hat eigene Werte (1 s bis 30 s, BridgeClient.cs).
  */
 export const BACKOFF_BASE_MS = 500;
 export const BACKOFF_MAX_MS = 10_000;
