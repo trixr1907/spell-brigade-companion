@@ -7,6 +7,7 @@ import {
   recentFriendlyFire,
   maybeValue,
 } from '../../lib/cockpitStore';
+import { RadarCanvas, RadarLegend } from './RadarCanvas';
 
 interface CombatViewProps {
   live: LiveState;
@@ -208,11 +209,29 @@ export function CombatView({ live }: CombatViewProps) {
   const wave = maybeValue(live.wave);
   const partyLevel = maybeValue(live.partyLevel);
 
+  const hasPositions = useMemo(
+    () =>
+      Object.values(live.players).some((p) => maybeValue(p.pos) !== null) ||
+      Object.keys(live.entities).length > 0,
+    [live.players, live.entities],
+  );
+
   return (
     <div
       className="flex flex-col gap-2 h-full overflow-y-auto"
       style={{ background: '#07090E', color: '#D1D9E6' }}
     >
+      {/* Taktik-Radar */}
+      {hasPositions && (
+        <div
+          className="mx-3 mt-2 rounded overflow-hidden flex-shrink-0"
+          style={{ border: '1px solid #1E2636' }}
+        >
+          <RadarCanvas live={live} width={240} height={200} className="w-full" />
+          <RadarLegend />
+        </div>
+      )}
+
       {/* Topbar */}
       <div
         className="flex items-center gap-3 px-3 py-2 flex-shrink-0"

@@ -10,3 +10,4 @@ import './recommendations.test';
 import './stats.test';
 import './formatCheck.test';
 import './liveStore.test';
+import './dpsCalc.test';
