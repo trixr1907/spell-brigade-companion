@@ -12,3 +12,4 @@ import './formatCheck.test';
 import './liveStore.test';
 import './dpsCalc.test';
 import './debriefStore.test';
+import './backoff.test';

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { listen } from '@tauri-apps/api/event';
-import type { BridgeEvent, PluginGameState } from '../types/bridge';
+import { subscribeBridgeEvents } from '../platform/bridgeSource';
+import type { PluginGameState } from '../types/bridge';
 import {
   INITIAL_LIVE_STATE,
   applyMessage,
@@ -64,9 +64,8 @@ export function useBridge(): BridgeState {
       setLive(next);
     }
 
-    listen<BridgeEvent>('bridge-event', (event) => {
+    subscribeBridgeEvents((payload) => {
       if (cancelled) return;
-      const payload = event.payload;
 
       switch (payload.type) {
         case 'connected':
