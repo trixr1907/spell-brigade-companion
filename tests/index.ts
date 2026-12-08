@@ -16,3 +16,4 @@ import './backoff.test';
 import './runTelemetry.test';
 import './gate5Run.test';
 import './audioCues.test';
+import './radarProjection.test';

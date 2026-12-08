@@ -40,6 +40,15 @@ Das Cockpit startet den WebSocket-Server auf `ws://127.0.0.1:19420/ws`. Das Plug
 
 ### 3. Runtime-Dump
 
+Der Runtime-Dump ist standardmäßig ausgeschaltet. Im normalen Spielbetrieb schreibt das Plugin dann nichts auf die Platte. Zum Einschalten gibt es zwei Wege, beide werden einmal beim Spielstart geprüft:
+
+- Umgebungsvariable `SPELLSIGHT_DUMP=1` (oder `true`) für den Spielprozess, z. B. in PowerShell `$env:SPELLSIGHT_DUMP = '1'` und das Spiel aus derselben Konsole starten.
+- Leere Flag-Datei `BepInEx\config\spellsight-dump.enabled` anlegen, z. B. mit `New-Item -ItemType File 'BepInEx\config\spellsight-dump.enabled'`. Zum Abschalten die Datei löschen und das Spiel neu starten.
+
+Im `LogOutput.log` steht beim Start entweder `RuntimeDumper aktiv` oder `RuntimeDumper aus`.
+
+Ist der Dump eingeschaltet, gilt Folgendes:
+
 Sobald im Spiel ein Run läuft, schreibt das Plugin `BepInEx\config\spellsight-runtime-dump.json`. Jede erkannte Phase wird sofort angehängt und die Datei atomar ersetzt: `run_start`, `combat_sample` (alle 15 s, höchstens 20 je Run), `store_open`, `store_update`, `store_close`, `run_end` und `session_end`. Bei einem Absturz bleiben alle bereits geschriebenen Phasen erhalten. `session_end` entsteht nur, wenn das Spiel normal beendet wird.
 
 Die Datei enthält Werte, die erst zur Laufzeit lesbar sind. Damit werden die Berechnungen im Cockpit gegen die echten Spielwerte geprüft.
@@ -116,6 +125,8 @@ Vor einem Commit sollten diese Prüfungen grün sein: `npm run typecheck`, `npm 
 Dann ist noch das alte Plugin installiert, oder das Spiel lief seit der Installation nicht mehr. Führe `.\scripts\install-plugin.ps1` aus und starte das Spiel neu.
 
 ### spellsight-runtime-dump.json fehlt
+
+Prüfe zuerst, ob der Dump eingeschaltet ist (`SPELLSIGHT_DUMP=1` oder `BepInEx\config\spellsight-dump.enabled`, siehe Abschnitt 3). Ohne einen der beiden wird die Datei nie geschrieben.
 
 Die Datei entsteht erst, wenn mit dem neuen Plugin ein Run startet. Das Hauptmenü allein reicht nicht. Prüfe danach `BepInEx\config\`. Fehlt die Datei weiterhin, steht der Grund in `BepInEx\LogOutput.log` (Einträge mit `RuntimeDumper`).
 

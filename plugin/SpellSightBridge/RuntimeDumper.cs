@@ -37,6 +37,35 @@ public sealed class RuntimeDumper : IDisposable
         Paths.ConfigPath, "spellsight-runtime-dump.json");
     private static readonly string TempPath = OutputPath + ".tmp";
 
+    // Standardmaessig aus. Aktiv nur mit Umgebungsvariable SPELLSIGHT_DUMP=1 (oder true)
+    // oder wenn die Flag-Datei BepInEx/config/spellsight-dump.enabled existiert.
+    // Geprueft wird einmal beim Laden des Plugins.
+    internal const string EnableEnvVar = "SPELLSIGHT_DUMP";
+    private static readonly string EnableFlagPath = Path.Combine(
+        Paths.ConfigPath, "spellsight-dump.enabled");
+
+    internal static RuntimeDumper CreateIfEnabled()
+    {
+        try
+        {
+            var env = Environment.GetEnvironmentVariable(EnableEnvVar)?.Trim();
+            bool byEnv = env == "1" || string.Equals(env, "true", StringComparison.OrdinalIgnoreCase);
+            bool byFlag = File.Exists(EnableFlagPath);
+            if (byEnv || byFlag)
+            {
+                return new RuntimeDumper();
+            }
+
+            Plugin.Log.LogInfo("RuntimeDumper aus (aktivieren mit " + EnableEnvVar + "=1 oder Flag-Datei " + EnableFlagPath + ").");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning("RuntimeDumper-Start uebersprungen: " + ex.GetType().Name + ": " + ex.Message);
+            return null;
+        }
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,

@@ -14,6 +14,8 @@ import { useRef, useEffect, useCallback } from 'react';
 import type { LiveState } from '../../lib/liveStore';
 import type { Entity, PlayerState, Vec2, EntityKind } from '../../types/protocol';
 import { maybeValue } from '../../lib/cockpitStore';
+import { RADAR_PADDING, worldToCanvas, offscreenArrowPlacement } from '../../lib/radarProjection';
+import type { Bounds } from '../../lib/radarProjection';
 
 interface RadarCanvasProps {
   live: LiveState;
@@ -39,17 +41,14 @@ const ENTITY_COLORS: Record<EntityKind | string, string> = {
 };
 
 const PLAYER_FALLBACK = '#94A3B8';
-const PADDING = 24; // px Radar-Innenrand
+const PADDING = RADAR_PADDING; // px Radar-Innenrand
 const INTERP_BUDGET_MS = 200; // Interpolations-Fenster (entspricht ~10 Hz tick)
 
 /* ------------------------------------------------------------------ */
 /* Auto-Fit Bounds                                                     */
 /* ------------------------------------------------------------------ */
 
-interface Bounds {
-  minX: number; minY: number;
-  maxX: number; maxY: number;
-}
+// Bounds-Typ und Projektion liegen in src/lib/radarProjection.ts (Unity +Z = Canvas oben).
 
 function computeBounds(
   players: PlayerState[],
@@ -92,12 +91,7 @@ function toCanvas(
   cw: number,
   ch: number,
 ): Vec2 {
-  const rx = (world.x - bounds.minX) / (bounds.maxX - bounds.minX);
-  const ry = (world.y - bounds.minY) / (bounds.maxY - bounds.minY);
-  return {
-    x: PADDING + rx * (cw - PADDING * 2),
-    y: PADDING + ry * (ch - PADDING * 2),
-  };
+  return worldToCanvas(world, bounds, cw, ch);
 }
 
 function isInsidePadded(cp: Vec2, cw: number, ch: number): boolean {
@@ -164,34 +158,15 @@ function drawOffscreenArrow(
   ch: number,
   color: string,
 ) {
-  // Richtungsvektor vom Mittelpunkt der Bounds zur Entity
-  const bcx = (bounds.minX + bounds.maxX) / 2;
-  const bcy = (bounds.minY + bounds.maxY) / 2;
-  const dx = worldPos.x - bcx;
-  const dy = worldPos.y - bcy;
-  const len = Math.sqrt(dx * dx + dy * dy);
-  if (len === 0) return;
-
-  const nx = dx / len;
-  const ny = dy / len;
-
-  // Clamp an Radar-Rand
-  const margin = PADDING - 4;
-  const radarW = cw - margin * 2;
-  const radarH = ch - margin * 2;
-  const tX = radarW / 2 / Math.abs(nx || 1e-9);
-  const tY = radarH / 2 / Math.abs(ny || 1e-9);
-  const t = Math.min(tX, tY) * 0.95;
-
-  const ax = cw / 2 + nx * t;
-  const ay = ch / 2 + ny * t;
+  // Gleiche Projektion wie die Punkte (Unity +Z = oben), am Radar-Rand geclampt.
+  const placement = offscreenArrowPlacement(worldPos, bounds, cw, ch);
+  if (!placement) return;
 
   const arrowSize = 5;
-  const angle = Math.atan2(ny, nx);
 
   ctx.save();
-  ctx.translate(ax, ay);
-  ctx.rotate(angle);
+  ctx.translate(placement.x, placement.y);
+  ctx.rotate(placement.angle);
   ctx.beginPath();
   ctx.moveTo(arrowSize, 0);
   ctx.lineTo(-arrowSize, -arrowSize * 0.6);

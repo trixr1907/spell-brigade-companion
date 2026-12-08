@@ -19,7 +19,7 @@ public class Poller : MonoBehaviour
     {
         _client = new BridgeClient();
         _reader = new StateReader();
-        _dumper = new RuntimeDumper();
+        _dumper = RuntimeDumper.CreateIfEnabled();
         _client.Start();
         _reader.DiscoverAndLog();
     }
