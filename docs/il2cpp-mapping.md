@@ -91,9 +91,30 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert, wird abe
 - `struct EnemyMovementSnapshot`: `ushort EnemyId`, `ushort Tick`, `Vector3 Position`, `Quaternion Rotation`.
 - Keine Spiel-Hilfsmethode fuer Vector3 -> Vector2 (Suche nach XZ/Flatten/ToVector2 ohne Treffer),
   keine Positionen im Runtime-Dump.
+- Radar-Kandidaten (Typdeklarationen verifiziert in `sb-all-runtime.txt`, Zeilennummern dort):
+  | Schema-`kind` | Typ | Basis | Zeile | Statische Liste |
+  |---|---|---|---|---|
+  | `artifact` | `ArtifactPickUp` | `Unity.Netcode.NetworkBehaviour` | 1824 | keine gefunden |
+  | `artifact` (Truhe) | `ArtifactChestWithPickup` | `Unity.Netcode.NetworkBehaviour` | 1405 | keine gefunden |
+  | `potion` (Annahme ungeprueft) | `HealthPickup` | `Unity.Netcode.NetworkBehaviour` | 26332 | keine gefunden |
+  | `magnet` | `MagnetPickup` | `Unity.Netcode.NetworkBehaviour` | 36014 | keine gefunden |
+  | `boss` | `EndBossObjective` | `Unity.Netcode.NetworkBehaviour` | 18200 | keine gefunden |
+  | (kein Schema-kind) | `ExperienceOrb` | `UnityEngine.MonoBehaviour` | 21559 | `List<ExperienceOrb> AllOrbs { get; }` (21650) |
+  | (kein Schema-kind) | `SpellTarget` | `Unity.Netcode.NetworkBehaviour` | 61963 | `List<SpellTarget> AllSpellTargets { get; }` (62038) |
+- `Objective` ist ein `enum` (Zeile 42015). `ObjectiveDeterminer.AllObjectives` (42485) liefert
+  `List<Objective>`, also Enum-Werte ohne Position. Fuer `kind = "objective"` ist damit keine
+  Positionsquelle belegt.
+- `scroll` und `revive_core`: kein passender Typ belegt -> `unknown`.
+- Fuer Pickups ohne statische Liste waere eine Suche per `Object.FindObjectsOfType` noetig; das ist
+  pro Tick zu teuer und nicht verifiziert. Bleibt offen.
+- Spielerposition: `GameplayPlayerIdentity.CurrentPlayerPosition` (Property mit Getter, Zeile 25030).
+  Seit Commit `7684b90` schreibt der RuntimeDumper sie als `players[].position` (schemaVersion 4).
 - **Offen:** Achsenzuordnung Vector3 -> Vec2. `Entity.pos` ist im Schema Pflicht und nicht `unavailable`,
-  daher bleiben `entitiesUpserted` leer und `players[].pos` `unavailable`, bis ein lesender
-  Positions-Probe im RuntimeDumper die konstante Achse belegt.
+  daher bleiben `entitiesUpserted` leer und `players[].pos` `unavailable`, bis ein Dump mit
+  schemaVersion 4 aus einem echten Lauf die konstante Achse belegt. Der vorhandene Dump
+  (2026-12-08 12:58, schemaVersion 3) enthaelt keine Positionen.
+- Deshalb sendet das Plugin noch kein `tick_delta`: Ohne Positionen enthielte es nur Felder, die
+  `state_snapshot` bei jeder Aenderung bereits liefert.
 
 ## Spieler
 
