@@ -252,7 +252,14 @@ export function applyMessage(state: LiveState, msg: ProtocolMessage, now: number
         case 'run_start':
           return { ...base, runActive: true, draft: null, recentCombat: [], lastLifecycle: lifecycle };
         case 'run_end':
-          return { ...base, runActive: false, lastLifecycle: lifecycle };
+          // Ein Store kann bis zum Run-Ende offen bleiben (im Runtime-Dump belegt:
+          // store_open direkt gefolgt von run_end). Ohne Schließen bliebe der Kontext auf DRAFT.
+          return {
+            ...base,
+            runActive: false,
+            draft: base.draft !== null && base.draft.open ? { ...base.draft, open: false } : base.draft,
+            lastLifecycle: lifecycle,
+          };
         case 'wave_start':
           return {
             ...base,

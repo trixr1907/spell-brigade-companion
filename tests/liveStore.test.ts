@@ -187,7 +187,7 @@ test('recentCombat bleibt auf MAX_RECENT_COMBAT begrenzt und behält die jüngst
   assert.equal(s.seqGaps, 0);
 });
 
-test('run_lifecycle: run_start leert Draft und Kampfereignisse, run_end behält sie', () => {
+test('run_lifecycle: run_start leert Draft und Kampfereignisse, run_end schließt den Draft und behält sie', () => {
   let s = applyMessage(onConnected(), hello(0), NOW);
   s = applyMessage(s, combat(1), NOW);
   s = applyMessage(s, draft(2, true), NOW);
@@ -197,6 +197,8 @@ test('run_lifecycle: run_start leert Draft und Kampfereignisse, run_end behält 
   assert.equal(s.runActive, false);
   assert.equal(s.recentCombat.length, 1);
   assert.equal(s.lastLifecycle?.data.event, 'run_end');
+  // Ein offener Store wird bei Run-Ende geschlossen, die Angebotsdaten bleiben erhalten.
+  assert.equal(s.draft?.open, false);
 
   s = applyMessage(s, lifecycle(4, 'run_start'), NOW);
   assert.equal(s.runActive, true);
