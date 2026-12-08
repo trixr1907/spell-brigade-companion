@@ -17,7 +17,9 @@ $ErrorActionPreference = 'Stop'
 
 $PluginSrc   = Join-Path $PSScriptRoot "..\plugin\SpellSightBridge"
 $PluginsDir  = Join-Path $GamePath "BepInEx\plugins"
-$OutDll      = Join-Path $PluginsDir "SpellSightBridge.dll"
+$OutDir      = Join-Path $PluginsDir "SpellSightBridge"
+$OutDll      = Join-Path $OutDir "SpellSightBridge.dll"
+$FlatDll     = Join-Path $PluginsDir "SpellSightBridge.dll"  # Speicherort ohne Unterordner (frühere Installation)
 $OldDll      = Join-Path $PluginsDir "SpellSightBridge_19789.dll"  # alter Name, falls vorhanden
 
 # --- 1. Prüfen ob Spielpfad existiert ---
@@ -59,7 +61,8 @@ Write-Host "   Gebaut: $($BuiltDll.FullName)" -ForegroundColor Gray
 # --- 3. Alte 19789-DLL entfernen (niemals zwei Plugins parallel) ---
 $OldPatterns = @(
     (Join-Path $PluginsDir "SpellSightBridge_19789.dll"),
-    (Join-Path $PluginsDir "*19789*.dll")
+    (Join-Path $PluginsDir "*19789*.dll"),
+    $FlatDll
 )
 foreach ($pat in $OldPatterns) {
     Get-ChildItem $pat -ErrorAction SilentlyContinue | ForEach-Object {
@@ -70,6 +73,7 @@ foreach ($pat in $OldPatterns) {
 
 # --- 4. Neue DLL kopieren ---
 Write-Host "=> Kopiere nach: $OutDll" -ForegroundColor Cyan
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Copy-Item $BuiltDll.FullName $OutDll -Force
 
 # --- 5. Fertig ---

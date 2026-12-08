@@ -1,60 +1,52 @@
 # SpellSight Bridge -- BepInEx-Plugin
 
-Verbindet **The Spell Brigade** per WebSocket mit dem **SpellSight**-Desktop-Programm.
+Das Plugin liest Spielzustände aus The Spell Brigade (read-only) und sendet sie per WebSocket an das SpellSight-Cockpit.
 
 ## Voraussetzungen
 
-| Was                   | Version / Hinweis                                           |
-|-----------------------|-------------------------------------------------------------|
-| .NET SDK              | 6.0+                                                       |
-| BepInEx               | 6.x Bleeding Edge (IL2CPP)                                 |
-| The Spell Brigade     | Installiert mit funktionierendem BepInEx                    |
-| SpellSight            | Muss laufen (startet den WebSocket-Server auf Port 19789)   |
+| Was                   | Version / Hinweis                                                  |
+|-----------------------|--------------------------------------------------------------------|
+| .NET SDK              | 6.0+                                                               |
+| BepInEx               | 6.x Bleeding Edge (IL2CPP)                                         |
+| The Spell Brigade     | Installiert mit funktionierendem BepInEx                           |
+| SpellSight            | Muss laufen (Cockpit lauscht auf `ws://127.0.0.1:19420/ws`)        |
 
-## Bauen
+## Bauen und installieren
 
     cd plugin/SpellSightBridge
-    dotnet build
+    dotnet build -c Release
 
-    # Oder mit eigenem Spielpfad:
-    dotnet build -p:GameDir="C:\SteamLibrary\steamapps\common\The Spell Brigade"
+Oder komplett über das Skript (baut Release und ersetzt eine alte Installation):
 
-Die DLL wird direkt nach GameDir\BepInEx\plugins\SpellSightBridge\ kopiert.
+    .\scripts\install-plugin.ps1
+    .\scripts\install-plugin.ps1 -GamePath "D:\SteamLibrary\steamapps\common\The Spell Brigade"
 
-## Ablauf
+Die DLL landet in `<Spielpfad>\BepInEx\plugins\SpellSightBridge\SpellSightBridge.dll`. Es darf nur eine Version des Plugins installiert sein.
 
-1. **SpellSight** starten -- der WebSocket-Server lauscht auf 127.0.0.1:19789.
-2. **The Spell Brigade** starten -- das Plugin verbindet sich automatisch.
-3. Status erscheint in SpellSight als "Live".
+## Verbindung
 
-Wenn SpellSight nicht laeuft, versucht das Plugin alle 3 Sekunden erneut zu verbinden.
+Das Plugin ist WebSocket-Client. Es öffnet im Spielprozess keinen Listening-Socket.
 
-## Discovery-Modus
-
-Beim ersten Laden schreibt das Plugin alle entdeckten Manager-Typen ins BepInEx-Log.
-Suche nach "=== SpellSight StateReader: Discovery ===" in BepInEx/LogOutput.log.
+1. SpellSight starten. Das Cockpit lauscht auf `ws://127.0.0.1:19420/ws`.
+2. The Spell Brigade starten. Das Plugin verbindet sich automatisch.
+3. Bei Verbindungsabbruch wiederholt das Plugin den Verbindungsaufbau mit exponentiellem Backoff.
 
 ## Protokoll
 
-Das Plugin sendet JSON-Nachrichten im folgenden Format:
+Jede Nachricht ist ein JSON-Objekt im Envelope `{ "v", "type", "seq", "t", "data" }` pro Textframe. Nicht verfügbare Werte sind als `unavailable` markiert. Das Schema liegt in `protocol/schema.json`.
 
-    {
-      "type": "state",
-      "wizard": "StarMage",
-      "outfit": 1,
-      "inRun": true,
-      "phase": "Gameplay",
-      "realm": "FrozenAncients",
-      "partyLevel": 14,
-      "playerCount": 2,
-      "spells": [
-        { "slot": 0, "typeName": "FallingStarSpell", "name": "Falling Stars", "level": 7 }
-      ],
-      "elements": [
-        { "slot": 0, "primary": "Fire", "secondary": "Ice" }
-      ],
-      "raw": {}
-    }
+Nachrichtentypen: `hello`, `state_snapshot`, `tick_delta`, `combat_event`, `draft_state`, `run_lifecycle`.
 
-SpellSight mappt die C#-Typnamen auf die internen SpellSight-IDs
-(z.B. "FallingStarSpell" wird zu "falling-stars").
+## Runtime-Dump
+
+Beim Spielstart schreibt das Plugin einmalig `BepInEx\config\spellsight-runtime-dump.json`. Die Datei enthält ScriptableObject-Configs, Soft-Cap-Werte und Infusions-Tabellen, soweit sie zur Laufzeit lesbar sind.
+
+## Sicherheit
+
+Das Plugin liest nur. Es schreibt weder auf Spielobjekte noch verändert es Gameplay oder sendet Eingaben.
+
+## Fehlersuche
+
+- Log: `BepInEx\LogOutput.log`, Einträge mit `BridgeClient`.
+- Cockpit nicht erreichbar: Das Plugin versucht es weiter, bis SpellSight läuft.
+- Alte Version mit Port 19789: Die DLL im Plugin-Ordner ersetzen oder `scripts\install-plugin.ps1` ausführen.
