@@ -1,4 +1,6 @@
+import { Volume2, VolumeX } from 'lucide-react';
 import type { BridgeState } from '../../hooks/useBridge';
+import { useAudioCues } from '../../hooks/useAudioCues';
 import { deriveCockpitContext } from '../../lib/cockpitStore';
 import { CombatView } from './CombatView';
 import { DraftView } from './DraftView';
@@ -41,6 +43,7 @@ function StatusPill({ status }: { status: string }) {
 
 export function CockpitShell({ bridge, className = '' }: CockpitShellProps) {
   const context = deriveCockpitContext(bridge.live);
+  const audio = useAudioCues(bridge.live);
 
   return (
     <div
@@ -69,6 +72,20 @@ export function CockpitShell({ bridge, className = '' }: CockpitShellProps) {
         </span>
         <div className="flex items-center gap-2">
           <span className="text-[9px] text-slate-600 uppercase tracking-wider">{context}</span>
+          <button
+            type="button"
+            onClick={audio.toggle}
+            aria-pressed={audio.enabled}
+            aria-label={audio.enabled ? 'Audio-Cues ausschalten' : 'Audio-Cues einschalten'}
+            title="Audio-Cues (Scroll-Spawn, Spieler down, Draft)"
+            className="flex items-center rounded p-0.5 text-slate-500 hover:text-slate-300 focus-visible:outline focus-visible:outline-1 focus-visible:outline-slate-400"
+          >
+            {audio.enabled ? (
+              <Volume2 className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" aria-hidden />
+            )}
+          </button>
           <StatusPill status={bridge.status} />
         </div>
       </div>
