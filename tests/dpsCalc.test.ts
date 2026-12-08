@@ -145,25 +145,31 @@ test('getInfusionCombo: Reihenfolge egal (Lightning+Fire)', () => {
   assert.equal(getInfusionCombo('Lightning', 'Fire'), 'FireLightning');
 });
 
-test('getInfusionCombo: gleiche Elemente → null', () => {
-  assert.equal(getInfusionCombo('Fire', 'Fire'), null);
+test('getInfusionCombo: gleiche Elemente → XDouble', () => {
+  assert.equal(getInfusionCombo('Fire', 'Fire'), 'FireDouble');
+  assert.equal(getInfusionCombo('Dark', 'Dark'), 'DarkDouble');
 });
 
 test('getInfusionCombo: unbekannte Kombination → null', () => {
-  // Fire+Acid ist keine definierte Kombination (Acid+Fire ist der kanonische Key)
-  // Nein — Acid+Fire ist auch eine Kombination. Wir testen eine wirklich nicht vorhandene: Ice+Dark
-  assert.equal(getInfusionCombo('Ice', 'Dark'), null);
+  // Alle 15 Paare der 5 Basiselemente sind belegt; nur Nicht-Basiselemente ergeben null.
+  assert.equal(getInfusionCombo('Fire', 'None'), null);
+  assert.equal(getInfusionCombo('Fire', 'Water'), null);
 });
 
-test('getInfusionCombo: alle 8 Kombinationen erkannt', () => {
-  const combos: [string, string][] = [
-    ['Fire', 'Lightning'], ['Fire', 'Ice'], ['Acid', 'Fire'],
-    ['Acid', 'Lightning'], ['Acid', 'Ice'], ['Ice', 'Lightning'],
-    ['Dark', 'Fire'], ['Dark', 'Lightning'],
-  ];
-  for (const [a, b] of combos) {
-    assert.ok(getInfusionCombo(a, b) !== null, `${a}+${b} nicht erkannt`);
+test('getInfusionCombo: alle 15 Kombinationen erkannt und eindeutig', () => {
+  const base = ['Fire', 'Ice', 'Lightning', 'Acid', 'Dark'];
+  const seen = new Set<string>();
+  for (let i = 0; i < base.length; i++) {
+    for (let j = i; j < base.length; j++) {
+      const a = base[i] ?? '';
+      const b = base[j] ?? '';
+      const combo = getInfusionCombo(a, b);
+      assert.ok(combo !== null, `${a}+${b} nicht erkannt`);
+      assert.ok(ELEMENT_COLORS[combo] !== undefined, `${combo} ohne Farbe`);
+      seen.add(combo);
+    }
   }
+  assert.equal(seen.size, 15);
 });
 
 /* ------------------------------------------------------------------ */
@@ -176,10 +182,12 @@ test('buildSynergyGrid: 5×5 Grid', () => {
   for (const row of grid) assert.equal(row.length, 5);
 });
 
-test('buildSynergyGrid: Diagonale hat keine Combo', () => {
+test('buildSynergyGrid: Diagonale zeigt Doppel-Element', () => {
   const grid = buildSynergyGrid(new Set());
   for (let i = 0; i < 5; i++) {
-    assert.equal(grid[i]?.[i]?.combo, null);
+    const cell = grid[i]?.[i];
+    assert.ok(cell, `Diagonalzelle ${i} fehlt`);
+    assert.equal(cell.combo, `${cell.elA}Double`);
   }
 });
 

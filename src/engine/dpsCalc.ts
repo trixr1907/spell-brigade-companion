@@ -32,6 +32,8 @@ export const ELEMENT_COLORS: Record<string, string> = {
   IceLightning:    '#93C5FD',
   DarkFire:        '#D946EF',
   DarkLightning:   '#C084FC',
+  AcidDark:        '#A3B34A',
+  DarkIce:         '#818CF8',
   None:            '#8E9AB0',
 };
 
@@ -40,14 +42,23 @@ export const ELEMENT_COLORS: Record<string, string> = {
 /* Quelle: il2cpp-mapping.md / runtime-dump; hier nur die enum-Keys.  */
 /* ------------------------------------------------------------------ */
 
+// 15 Werte aus ElementType (docs/il2cpp-mapping.md, Zeile 18): 5 Doppel-Elemente + 10 Mischungen.
 export type InfusionCombo =
-  | 'FireLightning' | 'FireIce'   | 'AcidFire'
-  | 'AcidLightning' | 'AcidIce'   | 'IceLightning'
-  | 'DarkFire'      | 'DarkLightning';
+  | 'FireDouble'    | 'IceDouble'     | 'LightningDouble'
+  | 'AcidDouble'    | 'DarkDouble'
+  | 'FireLightning' | 'FireIce'       | 'AcidFire'
+  | 'AcidLightning' | 'AcidIce'       | 'IceLightning'
+  | 'DarkFire'      | 'DarkLightning' | 'AcidDark'
+  | 'DarkIce';
 
 /** Prüft ob zwei Basiselemente eine bekannte Infusions-Kombination ergeben. */
 export function getInfusionCombo(a: string, b: string): InfusionCombo | null {
   const combos: [string, string, InfusionCombo][] = [
+    ['Fire',      'Fire',      'FireDouble'],
+    ['Ice',       'Ice',       'IceDouble'],
+    ['Lightning', 'Lightning', 'LightningDouble'],
+    ['Acid',      'Acid',      'AcidDouble'],
+    ['Dark',      'Dark',      'DarkDouble'],
     ['Fire',      'Lightning', 'FireLightning'],
     ['Fire',      'Ice',       'FireIce'],
     ['Acid',      'Fire',      'AcidFire'],
@@ -56,6 +67,8 @@ export function getInfusionCombo(a: string, b: string): InfusionCombo | null {
     ['Ice',       'Lightning', 'IceLightning'],
     ['Dark',      'Fire',      'DarkFire'],
     ['Dark',      'Lightning', 'DarkLightning'],
+    ['Acid',      'Dark',      'AcidDark'],
+    ['Dark',      'Ice',       'DarkIce'],
   ];
   for (const [x, y, combo] of combos) {
     if ((a === x && b === y) || (a === y && b === x)) return combo;
@@ -196,7 +209,7 @@ export function buildSynergyGrid(activeElements: Set<string>): SynergyCell[][] {
   for (const elA of BASE_ELEMENTS) {
     const row: SynergyCell[] = [];
     for (const elB of BASE_ELEMENTS) {
-      const combo = elA === elB ? null : getInfusionCombo(elA, elB);
+      const combo = getInfusionCombo(elA, elB);
       const active = activeElements.has(elA) && activeElements.has(elB);
       const color = combo ? (ELEMENT_COLORS[combo] ?? '#8E9AB0') : '#1E2636';
       row.push({ elA, elB, combo, active, color });
