@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
   Baut das SpellSightBridge-Plugin (Release) und installiert es im lokalen Spielverzeichnis.
-  Ersetzt die alte 19789-DLL, falls vorhanden. Niemals zwei Plugins gleichzeitig.
+  Entfernt alte Plugin-DLLs (19789, flache Installation). Niemals zwei Plugins gleichzeitig.
 
 .USAGE
   .\scripts\install-plugin.ps1
@@ -19,10 +19,10 @@ $PluginSrc   = Join-Path $PSScriptRoot "..\plugin\SpellSightBridge"
 $PluginsDir  = Join-Path $GamePath "BepInEx\plugins"
 $OutDir      = Join-Path $PluginsDir "SpellSightBridge"
 $OutDll      = Join-Path $OutDir "SpellSightBridge.dll"
-$FlatDll     = Join-Path $PluginsDir "SpellSightBridge.dll"  # Speicherort ohne Unterordner (frühere Installation)
-$OldDll      = Join-Path $PluginsDir "SpellSightBridge_19789.dll"  # alter Name, falls vorhanden
+$FlatDll     = Join-Path $PluginsDir "SpellSightBridge.dll"          # frühere Installation ohne Unterordner
+$OldDll      = Join-Path $PluginsDir "SpellSightBridge_19789.dll"    # alter Name, falls vorhanden
 
-# --- 1. Prüfen ob Spielpfad existiert ---
+# --- 1. Prüfen, ob Spielpfad und BepInEx existieren ---
 if (-not (Test-Path $GamePath)) {
     Write-Error "Spielpfad nicht gefunden: $GamePath`nBitte -GamePath anpassen."
     exit 1
@@ -34,6 +34,7 @@ if (-not (Test-Path $PluginsDir)) {
 }
 
 # --- 2. Build ---
+# Die .csproj setzt OutputPath auf BepInEx\plugins\SpellSightBridge, die DLL landet also direkt im Spielordner.
 Write-Host "=> dotnet build (Release)..." -ForegroundColor Cyan
 Push-Location $PluginSrc
 try {
@@ -46,35 +47,25 @@ try {
     Pop-Location
 }
 
-# Gebaute DLL finden
-$BuiltDll = Get-ChildItem (Join-Path $PluginSrc "bin\Release") -Recurse -Filter "SpellSightBridge.dll" |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1
-
-if (-not $BuiltDll) {
-    Write-Error "Gebaute DLL nicht gefunden unter $PluginSrc\bin\Release. Build-Ausgabe prüfen."
+# --- 3. Build-Ergebnis prüfen ---
+if (-not (Test-Path $OutDll)) {
+    Write-Error "Gebaute DLL nicht gefunden unter $OutDll. Build-Ausgabe und OutputPath in der .csproj prüfen."
     exit 1
 }
+Write-Host "   Gebaut: $OutDll" -ForegroundColor Gray
 
-Write-Host "   Gebaut: $($BuiltDll.FullName)" -ForegroundColor Gray
-
-# --- 3. Alte 19789-DLL entfernen (niemals zwei Plugins parallel) ---
+# --- 4. Alte DLLs entfernen (niemals zwei Plugins parallel) ---
 $OldPatterns = @(
-    (Join-Path $PluginsDir "SpellSightBridge_19789.dll"),
+    $OldDll,
     (Join-Path $PluginsDir "*19789*.dll"),
     $FlatDll
 )
 foreach ($pat in $OldPatterns) {
     Get-ChildItem $pat -ErrorAction SilentlyContinue | ForEach-Object {
-        Write-Host "   Entferne alte DLL: $($_.Name)" -ForegroundColor Yellow
+        Write-Host "   Entferne alte DLL: $($_.FullName)" -ForegroundColor Yellow
         Remove-Item $_.FullName -Force
     }
 }
-
-# --- 4. Neue DLL kopieren ---
-Write-Host "=> Kopiere nach: $OutDll" -ForegroundColor Cyan
-New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-Copy-Item $BuiltDll.FullName $OutDll -Force
 
 # --- 5. Fertig ---
 Write-Host ""
