@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LayoutGrid, Search } from 'lucide-react';
+import { CockpitShell } from './components/cockpit/CockpitShell';
 import { BridgeStatus } from './components/BridgeStatus';
 import { BuildPanel } from './components/BuildPanel';
 import { CommandPalette } from './components/CommandPalette';
@@ -26,7 +27,7 @@ import type { MobileTab, SearchEntry, SlotKey, TrackedSlot } from './types';
 
 const COLUMN = 'contents hud:flex hud:min-h-0 hud:flex-col hud:gap-3 hud:overflow-y-auto hud:pr-1';
 const MAIN_HUD =
-  'hud-main grid min-w-0 flex-1 grid-cols-1 gap-3 p-3 hud:min-h-0 hud:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)] hud:overflow-hidden max-w-[2400px] mx-auto w-full';
+  'hud-main grid min-w-0 flex-1 grid-cols-1 gap-3 p-3 hud:min-h-0 hud:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)] hud:overflow-hidden max-w-[2400px] mx-auto w-full';
 const MAIN_COMPACT = 'flex min-w-0 flex-1 flex-col gap-3 p-2';
 const HEADER_BTN =
   'inline-flex items-center gap-1 rounded border border-slate-line bg-slate-hud px-2 py-1 text-xs text-slate-300 transition-colors hover:border-slate-soft hover:text-white';
@@ -219,6 +220,10 @@ export default function App() {
           <div className={vis('map')}>
             <MapBossPanel realmId={run.realmId} />
           </div>
+        </div>
+        {/* ── Live-Telemetry-Cockpit (2nd-Monitor-Panel, nur im HUD-Modus sichtbar) ── */}
+        <div className="hidden hud:flex hud:min-h-0 hud:flex-col hud:gap-3 hud:overflow-y-auto">
+          <CockpitShell bridge={bridge} className="flex-1" />
         </div>
       </main>
 
