@@ -72,6 +72,27 @@ public sealed class HelloData
     public Dictionary<string, string> Capabilities { get; set; }
 }
 
+// $defs/PlayerState in protocol/schema.json. color und spells sind nicht verifiziert und entfallen.
+// pos bleibt unavailable, bis die Achsenzuordnung Vector3 -> Vec2 belegt ist (Welle 2).
+public sealed class PlayerStateData
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; }
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; }
+
+    [JsonPropertyName("status")]
+    public string Status { get; set; }
+
+    [JsonPropertyName("revivesPerformed")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RevivesPerformed { get; set; }
+
+    [JsonPropertyName("pos")]
+    public object Pos { get; set; } = Protocol.Unavailable;
+}
+
 public sealed class StateSnapshotData
 {
     [JsonPropertyName("runActive")]
@@ -82,6 +103,9 @@ public sealed class StateSnapshotData
 
     [JsonPropertyName("partyLevel")]
     public object PartyLevel { get; set; }
+
+    [JsonPropertyName("experience")]
+    public object Experience { get; set; } = Protocol.Unavailable;
 
     [JsonPropertyName("players")]
     public List<object> Players { get; set; } = new List<object>();

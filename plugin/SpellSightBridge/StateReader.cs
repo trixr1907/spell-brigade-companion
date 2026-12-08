@@ -22,6 +22,13 @@ public sealed class RawSample
     public string DraftStoreType { get; set; }
     public int? DraftPlayersLeft { get; set; }
     public List<RawDraftOffer> DraftOffers { get; set; }
+
+    // Kopie aus PlayerReader (Main-Thread). *ReadFailed: Lesen gescheitert, der Encoder behaelt den letzten Wert.
+    public bool PartyReadFailed { get; set; }
+    public int? PartyLevel { get; set; }
+    public double? Experience { get; set; }
+    public bool PlayersReadFailed { get; set; }
+    public List<RawPlayer> Players { get; set; }
 }
 
 // Liest ausschließlich Symbole, die in docs/il2cpp-mapping.md verifiziert sind
@@ -70,6 +77,9 @@ public sealed class StateReader
             sample.DraftReadFailed = true;
             LogThrottle.Warn("draft", "DraftReader.Read: " + ex.GetType().Name + ": " + ex.Message);
         }
+
+        // PlayerReader faengt seine Fehler selbst und setzt die *ReadFailed-Flags.
+        PlayerReader.Read(sample);
 
         return sample;
     }

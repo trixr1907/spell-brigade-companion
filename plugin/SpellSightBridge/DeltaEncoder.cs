@@ -56,10 +56,11 @@ internal sealed class DeltaEncoder
             messages.Add(Wrap("hello", BuildHello(sample), sample.T));
         }
 
+        CarryOverFailedReads(sample);
         AppendLifecycle(sample, messages);
         AppendDraft(sample, messages);
 
-        if (_last != null && _last.RunActive == sample.RunActive && _last.Wave == sample.Wave)
+        if (_last != null && SameSnapshot(_last, sample))
         {
             return messages;
         }
@@ -135,6 +136,9 @@ internal sealed class DeltaEncoder
         // draft_state wird aus verifizierten StoreManager-/StoreItem-Membern gelesen (DraftState.cs).
         // rerollsLeft, offers[].spell und chosenIndex bleiben darin unavailable bzw. null.
         capabilities["draft"] = "available";
+
+        // Spielerliste aus GameplayPlayerManager.Identities (PlayerReader.cs). pos ist bis Welle 2 unavailable.
+        capabilities["players"] = "available";
 
         return new HelloData
         {
@@ -216,14 +220,98 @@ internal sealed class DeltaEncoder
         return data;
     }
 
+    // Werte von $defs/PlayerStatus in protocol/schema.json.
+    private static readonly HashSet<string> KnownPlayerStatuses = new()
+    {
+        "Down", "Alive", "Respawning",
+    };
+
     private static StateSnapshotData BuildSnapshot(RawSample sample)
     {
-        return new StateSnapshotData
+        var data = new StateSnapshotData
         {
             RunActive = sample.RunActive,
             Wave = sample.Wave.HasValue ? (object)sample.Wave.Value : Protocol.Unavailable,
-            PartyLevel = Protocol.Unavailable,
+            PartyLevel = sample.PartyLevel.HasValue && sample.PartyLevel.Value >= 0
+                ? (object)sample.PartyLevel.Value
+                : Protocol.Unavailable,
+            Experience = sample.Experience.HasValue ? (object)sample.Experience.Value : Protocol.Unavailable,
         };
+
+        if (sample.Players == null)
+        {
+            return data;
+        }
+
+        foreach (var player in sample.Players)
+        {
+            // status ist im Schema Pflicht. Unbekannte Werte werden nicht geraten, der Eintrag entfaellt.
+            if (player == null || player.Status == null || !KnownPlayerStatuses.Contains(player.Status))
+            {
+                continue;
+            }
+
+            string id = player.ClientId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            data.Players.Add(new PlayerStateData
+            {
+                Id = id,
+                Name = string.IsNullOrEmpty(player.Name) ? id : player.Name,
+                Status = player.Status,
+                RevivesPerformed = player.RevivesPerformed.HasValue && player.RevivesPerformed.Value >= 0
+                    ? player.RevivesPerformed
+                    : null,
+            });
+        }
+
+        return data;
+    }
+
+    // Gescheiterte Lesungen uebernehmen den zuletzt gesendeten Wert, statt das Cockpit flackern zu lassen.
+    private void CarryOverFailedReads(RawSample sample)
+    {
+        if (_last == null)
+        {
+            return;
+        }
+
+        if (sample.PartyReadFailed)
+        {
+            sample.PartyLevel = _last.PartyLevel;
+            sample.Experience = _last.Experience;
+        }
+
+        if (sample.PlayersReadFailed)
+        {
+            sample.Players = _last.Players;
+        }
+    }
+
+    private static bool SameSnapshot(RawSample a, RawSample b)
+    {
+        return a.RunActive == b.RunActive
+            && a.Wave == b.Wave
+            && a.PartyLevel == b.PartyLevel
+            && a.Experience == b.Experience
+            && PlayersKey(a.Players) == PlayersKey(b.Players);
+    }
+
+    private static string PlayersKey(List<RawPlayer> players)
+    {
+        if (players == null || players.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var sb = new System.Text.StringBuilder();
+        foreach (var p in players)
+        {
+            if (p == null) continue;
+            sb.Append(p.ClientId).Append('|')
+              .Append(p.Status).Append('|')
+              .Append(p.Name).Append('|')
+              .Append(p.RevivesPerformed).Append(';');
+        }
+        return sb.ToString();
     }
 
     private string Wrap<TData>(string type, TData data, double timestamp)
