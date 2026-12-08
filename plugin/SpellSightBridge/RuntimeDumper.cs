@@ -168,7 +168,7 @@ public sealed class RuntimeDumper
                     DisplayName = SafeRead(() => id.displayName),
                     RevivesPerformed = id.RevivesPerformed,
                     IsLocalPlayer = gp != null && SafeRead(() => gpm.IsPlayerLocalPlayer(gp)),
-                    // PlayerHealthContainer-Felder: noch offen → SafeRead liefert null
+                    // MaxHealth/CurrentHealth sind auf HealthContainer verifiziert (nur get); SafeRead liefert bei Fehlern null
                     MaxHp = gp == null ? null : SafeRead(() => (float?)gp.healthContainer?.MaxHealth),
                     CurrentHp = gp == null ? null : SafeRead(() => (float?)gp.healthContainer?.CurrentHealth),
                 });

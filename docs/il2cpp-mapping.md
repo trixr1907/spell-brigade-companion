@@ -55,10 +55,14 @@ Legende:
 - `OnTeammateDamageDealtEventData`: `ulong DamageSourceClientId { get; }`, `float Damage { get; }`
 - `FriendlyFireDamageTakenEventArgs : LocalEventArgs`
   - `bool WillHealBecauseOfVariant { get; set; }` (verifiziert; zugehöriger Variant-Wert `SpellVariant.FriendlyFireHealsInstead = 5`)
-- `HealthContainer : NetworkBehaviour`
+- `HealthContainer : NetworkBehaviour` (verifiziert, Dump `sb-members-health.txt`)
+  - `float MaxHealth { get; }`, `float CurrentHealth { get; }` (nur get, berechnete Werte)
+  - `NetworkVariable<float> SyncedMaxHealth { get; set; }`, `NetworkVariable<float> SyncedCurrentHealth { get; set; }`
   - `float OneShotDamage { get; set; }`
   - `Action<HealthContainer> OnAnyHealthDepleted { get; set; }`
-  - weitere Events und Felder **offen** (Ausgabe abgeschnitten)
+  - `Action<float, float> OnHealthChanged { get; set; }`, `Action<float, float> OnHealthRemoved { get; set; }`
+  - `Action<float, DamageInfo> OnHealthLostOnOwner { get; set; }`, `Action<bool, DamageInfo> OnHealthDepleted { get; set; }`
+  - weitere Felder (u. a. `DamageResistance`, `LastDamageInfo`, `DepletionState`) sind im Dump belegt, aber hier nicht einzeln gelistet.
 
 Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
 `isFriendlyFire` pro Ereignis gesetzt wird, ist **offen**.
@@ -283,6 +287,13 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`,
 - `SpellImprovementItem : ImprovementItem` (verifiziert): `SpellConfiguration Configuration` (get)
 - `SpellInfusionData : StoreItemData` (verifiziert): `ElementType Element { get; set; }`, `SpellConfiguration Configuration { get; set; }`
 - `ArtifactItem : StoreItem` (verifiziert): `ArtifactData Data` (get), `UnityEngine.Sprite Icon` (get)
+- `SpellItem : StoreItem` (verifiziert, Dump `sb-members-4types.txt`): `SpellConfiguration Configuration` (nur get). Methoden: `bool IsEquivalentIgnoringRarity(StoreItem itemToCompare)`, `bool CanBeBanned()`, `bool CanBePinned()`, `EquipSpellMessage ToMessage()`.
+- `SpellInfusionItem : StoreItem` (verifiziert): `ElementType Element` (nur get), `SpellConfiguration Configuration` (nur get), statisch `string SecondInfusionDescription` und `string DoubleInfusionDescription` (get/set). Methoden: `bool IsEquivalentIgnoringRarity(StoreItem itemToCompare)`, `bool CanBeBanned()`, `bool CanBePinned()`, `List<ElementType> GetElementsForTooltips(IProvideSpellInformation spellInformationProvider)`.
+- `SpellVariantItem : StoreItem` (verifiziert): `SpellVariantData Data` (get/set). Methoden: `bool IsEquivalentIgnoringRarity(StoreItem itemToCompare)`, `bool CanBeBanned()`, `bool CanBePinned()`, `List<StatType> GetStatsForTooltips()`, `List<StatType> GetModifiedStatTypes()`.
+- `SpellVariantData : StoreItemData` (verifiziert): `SpellConfiguration Configuration`, `SpellVariant SpellVariant`, `int RepeatAmount`, `List<StaticStatModifier> StatModifiers`, `List<float> DynamicStatModifierParameters`, `bool HideForSinglePlayer` (je get/set). Methode: `StoreItem GetStoreItem()`.
+- `StoreItem : Il2CppSystem.Object` (verifiziert, Basisklasse): `string TitleEntry`, `string DescriptionEntry` (nur get), `int BanCost`, `int PinCost` (nur get). Methoden: `bool IsEquivalentIgnoringRarity(StoreItem itemToCompare)`, `bool CanBeBanned()`, `bool CanBePinned()`.
+- `StoreItemData : UnityEngine.ScriptableObject` (verifiziert): `string TitleEntry`, `string DescriptionEntry`, `bool IsIncludedInDemo`, `bool Disabled` (je get/set). Methode: `bool IsContentAvailable()`. Die Listen sind `Il2CppSystem.Collections.Generic.List<T>`.
+- Die Typen `SpellItem`, `SpellInfusionItem` und `SpellVariantItem` haben im Dump keine eigenen Felder fuer Rarity, Preis oder DPS. Solche Werte kommen nur aus der Basisklasse `StoreItem` oder aus der Laufzeit (Runtime-Dump) und bleiben bis dahin `unavailable`.
 
 - `bool hasUsedRerollThisStore { get; set; }` auf `StoreManager` (verifiziert). Der Wert zeigt nur, ob in diesem Store bereits gerollt wurde. Er ist kein Zähler der verbleibenden Rerolls.
 - `void RaiseOnItemPickedEvent(StoreItem chosenItem)` auf `StoreManager` (verifiziert, Signatur aus dem Dump). Das ist der Kandidat für den lesenden Postfix-Hook auf die Auswahl.
@@ -291,7 +302,7 @@ Quelle: Ausgabe von `tools/inspect-interop` gegen `BepInEx/interop/Runtime.dll`,
 - Spieler-Auswahl-Status auf `StoreManager` (verifiziert): `List<ulong> GetPlayersLeftToChoose()`, `void SetChoiceCompleted()`, `void RemovePlayerFromChoosing(ulong clientId)`, `void ForceChoiceForRemainingPlayers()`.
 - Rpc-Methoden auf `StoreManager` (verifiziert, nur Namen und Signaturen): `void EnterStoreRpc(StoreType storeType, int partyLevel)`, `void CloseStoreRpc()`, `void ExitStoreRpc()`, `void SetChoiceCompletedOnServerRpc(ulong clientId)`, `void ForceChoiceOnClientsRpc(Unity.Netcode.RpcParams _)`, `void SetChoosingPlayersRpc(ulong[] clientIds)`, `void WarnAboutKickOnClientsRpc(Unity.Netcode.RpcParams _)`, `void ShutdownOnClientsRpc(Unity.Netcode.RpcParams _)`. Die `Choose*`-Methoden und `RaiseOnItemPickedEvent` sind im Dump keine Rpc-Methoden.
 - Ob die `Choose*`-Methoden und `RaiseOnItemPickedEvent` auf Clients laufen, ist nicht belegt. Bis dahin gilt die Auswahl als `host-only`.
-- Die Parametertypen `SpellItem`, `SpellInfusionItem` und `SpellVariantItem` der `Choose*`-Methoden sind noch nicht einzeln ausgelesen. Sie dürfen im Plugin erst verwendet werden, wenn ihre Member im Dump stehen.
+- Die Parametertypen `SpellItem`, `SpellInfusionItem` und `SpellVariantItem` der `Choose*`-Methoden sind jetzt einzeln ausgelesen (Member siehe oben). Regel unveraendert: Sie dürfen im Plugin erst verwendet werden, wenn ihre Member im Dump stehen.
 - `IEnumerator HandleMultiplayerStoreSelection()` auf `StoreManager` (verifiziert). Der Hook darauf ist nicht vorgesehen, weil es eine Coroutine ist.
 
 **Offen:**
