@@ -8,9 +8,13 @@ import {
   maybeValue,
 } from '../../lib/cockpitStore';
 import { RadarCanvas, RadarLegend } from './RadarCanvas';
+import { RunTelemetryPanel } from './RunTelemetryPanel';
+import type { RunAggregate } from '../../lib/runTelemetry';
 
 interface CombatViewProps {
   live: LiveState;
+  /** Run-Aggregation aus useBridge; ohne Wert wird das Telemetrie-Panel nicht angezeigt. */
+  run?: RunAggregate;
 }
 
 const EL_COLORS: Partial<Record<string, string>> = {
@@ -190,7 +194,7 @@ function Chip({ label, value, color }: { label: string; value: number; color: st
   );
 }
 
-export function CombatView({ live }: CombatViewProps) {
+export function CombatView({ live, run }: CombatViewProps) {
   const players = Object.values(live.players);
   const sparkBuckets = useMemo(() => buildSparklineBuckets(live, 10, 20), [live]);
   const dpsWin = useMemo(() => computeDpsWindow(live, 10), [live]);
@@ -309,6 +313,9 @@ export function CombatView({ live }: CombatViewProps) {
           players.map((p) => <PlayerRow key={p.id} player={p} />)
         )}
       </div>
+
+      {/* Run-Telemetrie */}
+      {run && <RunTelemetryPanel agg={run} players={live.players} />}
 
       {/* Friendly Fire */}
       {ffEvents.length > 0 && (

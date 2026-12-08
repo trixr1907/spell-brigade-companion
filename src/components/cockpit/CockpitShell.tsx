@@ -75,7 +75,7 @@ export function CockpitShell({ bridge, className = '' }: CockpitShellProps) {
 
       {/* Context-View */}
       <div className="flex-1 overflow-hidden">
-        {context === 'COMBAT' && <CombatView live={bridge.live} />}
+        {context === 'COMBAT' && <CombatView live={bridge.live} run={bridge.run} />}
         {context === 'DRAFT' && bridge.live.draft !== null && (
           <DraftView draft={bridge.live.draft} />
         )}

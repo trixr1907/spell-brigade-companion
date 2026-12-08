@@ -12,6 +12,17 @@ import {
 import type { ConnectionStatus, LiveState, RunLifecycleData } from '../lib/liveStore';
 import { saveRun, toRunPlayer } from '../lib/debriefStore';
 import type { NewLiveRun, DraftChoice } from '../lib/debriefStore';
+import {
+  EMPTY_RUN_AGGREGATE,
+  addCombatEvent,
+  beginRun,
+  friendlyFireEntries,
+  markTime,
+  partyDps,
+  playerDamage,
+  playerDps,
+} from '../lib/runTelemetry';
+import type { RunAggregate } from '../lib/runTelemetry';
 
 export interface BridgeState {
   /** Plugin ist über WebSocket verbunden */
@@ -24,6 +35,8 @@ export interface BridgeState {
   live: LiveState;
   /** Verbindungsstatus für die Anzeige: LIVE / REPLAY / MANUAL / WAITING FOR GAME */
   status: ConnectionStatus;
+  /** Laufende Aggregation aller combat_event-Nachrichten des aktuellen Runs. */
+  run: RunAggregate;
 }
 
 /** Laufzeit-Tracking, das nicht Teil des Protokoll-Zustands ist (nur für die Run-Historie). */
@@ -31,9 +44,11 @@ interface RunTracker {
   /** Lokale Wanduhr (Unix-Sekunden) beim run_start; null, wenn kein Start gesehen wurde. */
   startedAt: number | null;
   draftChoices: DraftChoice[];
+  /** Aggregation aller combat_event-Nachrichten des laufenden Runs (Sensorzeit). */
+  agg: RunAggregate;
 }
 
-const EMPTY_TRACKER: RunTracker = { startedAt: null, draftChoices: [] };
+const EMPTY_TRACKER: RunTracker = { startedAt: null, draftChoices: [], agg: EMPTY_RUN_AGGREGATE };
 
 /**
  * React-Hook, der die WebSocket-Bridge-Events vom Rust-Backend empfängt.
@@ -48,6 +63,7 @@ export function useBridge(): BridgeState {
   const [gameState, setGameState] = useState<PluginGameState | null>(null);
   const [lastUpdate, setLastUpdate] = useState<number | null>(null);
   const [live, setLive] = useState<LiveState>(INITIAL_LIVE_STATE);
+  const [run, setRun] = useState<RunAggregate>(EMPTY_RUN_AGGREGATE);
 
   // Der Live-Zustand wird synchron in der Ref fortgeschrieben. So sieht jede Nachricht
   // den Stand der vorherigen, auch wenn React mehrere Events in einem Render bündelt,
@@ -71,6 +87,7 @@ export function useBridge(): BridgeState {
         case 'connected':
           setConnected(true);
           trackerRef.current = EMPTY_TRACKER;
+          setRun(EMPTY_RUN_AGGREGATE);
           commit(onConnected());
           break;
 
@@ -79,6 +96,7 @@ export function useBridge(): BridgeState {
           setGameState(null);
           setLastUpdate(null);
           trackerRef.current = EMPTY_TRACKER;
+          setRun(EMPTY_RUN_AGGREGATE);
           commit(onDisconnected());
           break;
 
@@ -91,11 +109,24 @@ export function useBridge(): BridgeState {
 
             if (msg.type === 'run_lifecycle') {
               if (msg.data.event === 'run_start') {
-                trackerRef.current = { startedAt: now / 1000, draftChoices: [] };
+                trackerRef.current = {
+                  startedAt: now / 1000,
+                  draftChoices: [],
+                  agg: beginRun(msg.t),
+                };
               } else if (msg.data.event === 'run_end') {
-                void persistRunEnd(next, msg.data, trackerRef.current, now / 1000);
+                const tracker: RunTracker = {
+                  ...trackerRef.current,
+                  agg: markTime(trackerRef.current.agg, msg.t),
+                };
+                void persistRunEnd(next, msg.data, tracker, now / 1000);
                 trackerRef.current = EMPTY_TRACKER;
               }
+            } else if (msg.type === 'combat_event') {
+              trackerRef.current = {
+                ...trackerRef.current,
+                agg: addCombatEvent(trackerRef.current.agg, msg.t, msg.data),
+              };
             } else if (msg.type === 'draft_state') {
               // Wahl erfassen, sobald der Draft von "offen" auf "gewählt" wechselt.
               const wasOpen = prev.draft === null || prev.draft.chosenIndex === null;
@@ -109,6 +140,7 @@ export function useBridge(): BridgeState {
             }
 
             commit(next);
+            setRun(trackerRef.current.agg);
           } else {
             setGameState(payload.data as PluginGameState);
           }
@@ -136,6 +168,7 @@ export function useBridge(): BridgeState {
     lastUpdate,
     live,
     status: deriveStatus(live, false),
+    run,
   };
 }
 
@@ -165,11 +198,12 @@ function pickedChoice(draft: NonNullable<LiveState['draft']>): DraftChoice | nul
 }
 
 /**
- * Baut aus dem Live-Zustand und dem run_end-Payload einen NewLiveRun und speichert ihn.
- * Fehler werden nur geloggt; der Run fehlt dann in der Historie, die UI bleibt unberührt.
+ * Baut aus dem Live-Zustand, dem run_end-Payload und der Run-Aggregation einen NewLiveRun
+ * und speichert ihn. Fehler werden nur geloggt; der Run fehlt dann in der Historie,
+ * die UI bleibt unberührt.
  *
- * Schaden und DPS stehen noch nicht zur Verfügung (kommen mit der Telemetrie-Aggregation)
- * und werden als 0 gespeichert. Die UI zeigt 0 als "—".
+ * Schaden, DPS und Friendly Fire stammen aus `tracker.agg` (alle combat_event-Nachrichten
+ * des Runs, Zeitfenster in Sensorzeit). Ohne Kampfereignisse bleiben sie 0.
  */
 async function persistRunEnd(
   state: LiveState,
@@ -182,7 +216,10 @@ async function persistRunEnd(
     const gameVersion =
       typeof state.hello?.gameVersion === 'string' ? state.hello.gameVersion : 'unknown';
 
-    const players = Object.values(state.players).map((p) => toRunPlayer(p, 0, 0));
+    const agg = tracker.agg;
+    const players = Object.values(state.players).map((p) =>
+      toRunPlayer(p, playerDamage(agg, p.id), playerDps(agg, p.id)),
+    );
     const map = plain(lc.map);
     const wizard = plain(lc.wizard);
 
@@ -195,10 +232,10 @@ async function persistRunEnd(
       wavesReached: typeof lc.wave === 'number' ? lc.wave : plain<number>(state.wave),
       endReason: lc.endReason ?? null,
       runState: lc.runState ?? null,
-      partyDps: 0,
-      totalDamage: 0,
+      partyDps: partyDps(agg),
+      totalDamage: agg.totalDamage,
       players,
-      friendlyFire: [],
+      friendlyFire: friendlyFireEntries(agg),
       draftHistory: tracker.draftChoices,
     };
 

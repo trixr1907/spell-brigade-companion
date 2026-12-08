@@ -13,3 +13,4 @@ import './liveStore.test';
 import './dpsCalc.test';
 import './debriefStore.test';
 import './backoff.test';
+import './runTelemetry.test';
