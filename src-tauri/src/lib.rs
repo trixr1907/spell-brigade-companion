@@ -1,5 +1,6 @@
 mod bridge;
 mod history;
+mod live_runs;
 mod tail;
 mod update;
 mod window;
@@ -36,7 +37,10 @@ pub fn run() {
       history::history_add_run,
       history::history_list_snapshots,
       history::history_list_runs,
-      history::history_clear
+      history::history_clear,
+      live_runs::live_run_save,
+      live_runs::live_run_list,
+      live_runs::live_run_delete
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

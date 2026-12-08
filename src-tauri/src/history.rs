@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
 
+use crate::live_runs;
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewSnapshot {
@@ -73,6 +75,8 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
        COMMIT;",
     )?;
   }
+  // Migration 2: live_runs-Tabelle (idempotent, CREATE TABLE IF NOT EXISTS)
+  live_runs::migrate(conn)?;
   Ok(())
 }
 
@@ -177,7 +181,7 @@ impl HistoryDb {
     self.0.as_ref().err().map(String::as_str)
   }
 
-  fn conn(&self) -> Result<MutexGuard<'_, Connection>, String> {
+  pub fn conn(&self) -> Result<MutexGuard<'_, Connection>, String> {
     match &self.0 {
       Ok(m) => Ok(m.lock().unwrap_or_else(|e| e.into_inner())),
       Err(e) => Err(e.clone()),
