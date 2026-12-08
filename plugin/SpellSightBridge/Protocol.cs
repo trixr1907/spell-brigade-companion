@@ -1,38 +1,91 @@
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace SpellSightBridge;
 
-public sealed class SpellState
+// Wire-Format laut protocol/schema.json (Version 1).
+public static class Protocol
 {
-    [JsonPropertyName("slot")]     public int Slot { get; set; }
-    [JsonPropertyName("typeName")] public string TypeName { get; set; } = "";
-    [JsonPropertyName("name")]     public string Name { get; set; }
-    [JsonPropertyName("level")]    public int Level { get; set; }
+    public const int Version = 1;
+    public const string PluginVersion = "0.1.0";
+    public const string GameVersion = "1.0.2.16727";
+    public const string SourceGame = "game";
+
+    public static readonly UnavailableValue Unavailable = new UnavailableValue();
+
+    public static readonly string[] CapabilityNames =
+    {
+        "players", "spells", "combatEvents", "friendlyFire", "draft", "entities",
+        "bosses", "objectives", "challenges", "statusTimers", "arena",
+    };
 }
 
-public sealed class ElementState
+public sealed class UnavailableValue
 {
-    [JsonPropertyName("slot")]      public int Slot { get; set; }
-    [JsonPropertyName("primary")]   public string Primary { get; set; }
-    [JsonPropertyName("secondary")] public string Secondary { get; set; }
+    [JsonPropertyName("status")]
+    public string Status { get; } = "unavailable";
 }
 
-public sealed class GameState
+public sealed class Envelope<TData>
 {
-    [JsonPropertyName("type")]        public string Type => "state";
-    [JsonPropertyName("wizard")]      public string Wizard { get; set; }
-    [JsonPropertyName("outfit")]      public int Outfit { get; set; }
-    [JsonPropertyName("inRun")]       public bool InRun { get; set; }
-    [JsonPropertyName("phase")]       public string Phase { get; set; }
-    [JsonPropertyName("realm")]       public string Realm { get; set; }
-    [JsonPropertyName("partyLevel")]  public int PartyLevel { get; set; }
-    [JsonPropertyName("playerCount")] public int PlayerCount { get; set; }
-    [JsonPropertyName("spells")]      public SpellState[] Spells { get; set; } = Array.Empty<SpellState>();
-    [JsonPropertyName("elements")]    public ElementState[] Elements { get; set; } = Array.Empty<ElementState>();
-    [JsonPropertyName("raw")]         public Dictionary<string, string> Raw { get; set; } = new();
+    [JsonPropertyName("v")]
+    public int V { get; } = Protocol.Version;
 
-    public string ToJson() => JsonSerializer.Serialize(this);
+    [JsonPropertyName("type")]
+    public string Type { get; set; }
+
+    [JsonPropertyName("seq")]
+    public long Seq { get; set; }
+
+    [JsonPropertyName("t")]
+    public double Timestamp { get; set; }
+
+    [JsonPropertyName("data")]
+    public TData Data { get; set; }
+}
+
+public sealed class HelloData
+{
+    [JsonPropertyName("protocolVersion")]
+    public int ProtocolVersion { get; } = Protocol.Version;
+
+    [JsonPropertyName("pluginVersion")]
+    public string PluginVersion { get; } = Protocol.PluginVersion;
+
+    [JsonPropertyName("gameVersion")]
+    public string GameVersion { get; } = Protocol.GameVersion;
+
+    [JsonPropertyName("source")]
+    public string Source { get; } = Protocol.SourceGame;
+
+    [JsonPropertyName("isHost")]
+    public bool IsHost { get; set; }
+
+    [JsonPropertyName("map")]
+    public object Map { get; set; }
+
+    [JsonPropertyName("wizard")]
+    public object Wizard { get; set; }
+
+    [JsonPropertyName("capabilities")]
+    public Dictionary<string, string> Capabilities { get; set; }
+}
+
+public sealed class StateSnapshotData
+{
+    [JsonPropertyName("runActive")]
+    public bool RunActive { get; set; }
+
+    [JsonPropertyName("wave")]
+    public object Wave { get; set; }
+
+    [JsonPropertyName("partyLevel")]
+    public object PartyLevel { get; set; }
+
+    [JsonPropertyName("players")]
+    public object Players { get; set; } = Protocol.Unavailable;
+
+    [JsonPropertyName("entities")]
+    public object Entities { get; set; } = Protocol.Unavailable;
 }

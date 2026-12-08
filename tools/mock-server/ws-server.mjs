@@ -54,7 +54,7 @@ function parseFrame(buf) {
   return { opcode, payload, size: offset + len };
 }
 
-export function createWsServer({ host = '127.0.0.1', path = '/ws', onConnection }) {
+export function createWsServer({ host = '127.0.0.1', path = '/ws', onConnection, onMessage }) {
   const sockets = new Set();
   const server = http.createServer((_req, res) => {
     res.writeHead(426, { 'Content-Type': 'text/plain' });
@@ -112,6 +112,7 @@ export function createWsServer({ host = '127.0.0.1', path = '/ws', onConnection 
           client.close();
           break;
         }
+        if (frame.opcode === 0x1 && onMessage) onMessage(client, frame.payload.toString('utf8'));
         if (frame.opcode === 0x9 && !socket.destroyed) socket.write(encodeFrame(0xa, frame.payload));
       }
     });

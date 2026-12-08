@@ -40,6 +40,9 @@
     <Reference Include="Runtime" Private="false">
       <HintPath>$(GameDir)\BepInEx\interop\Runtime.dll</HintPath>
     </Reference>
+    <Reference Include="Unity.Netcode.Runtime" Private="false">
+      <HintPath>$(GameDir)\BepInEx\interop\Unity.Netcode.Runtime.dll</HintPath>
+    </Reference>
   </ItemGroup>
 
 </Project>
