@@ -116,7 +116,7 @@
       "required": ["id", "kind", "pos"],
       "properties": {
         "id": { "type": "string" },
-        "kind": { "enum": ["scroll", "potion", "magnet", "artifact", "boss", "objective", "revive_core", "friendly_fire_zone"] },
+        "kind": { "enum": ["scroll", "potion", "magnet", "artifact", "boss", "objective", "revive_core", "friendly_fire_zone", "enemy"] },
         "pos": { "$ref": "#/$defs/Vec2" },
         "radius": { "type": "number", "minimum": 0 },
         "hpFraction": { "type": "number", "minimum": 0, "maximum": 1 }

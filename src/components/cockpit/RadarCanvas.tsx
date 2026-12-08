@@ -35,6 +35,7 @@ const ENTITY_COLORS: Record<EntityKind | string, string> = {
   objective:          '#E2E8F0',
   revive_core:        '#22C55E',
   friendly_fire_zone: '#FF003380',
+  enemy:              '#EF4444',
 };
 
 const PLAYER_FALLBACK = '#94A3B8';
@@ -458,6 +459,8 @@ export function RadarLegend() {
     { kind: 'magnet',       label: 'Magnet',       color: ENTITY_COLORS['magnet']       ?? '#8E9AB0' },
     { kind: 'revive_core',  label: 'Revive Core',  color: ENTITY_COLORS['revive_core']  ?? '#8E9AB0' },
     { kind: 'boss',         label: 'Boss',         color: ENTITY_COLORS['boss']         ?? '#8E9AB0' },
+    { kind: 'artifact',     label: 'Artefakt',     color: ENTITY_COLORS['artifact']     ?? '#8E9AB0' },
+    { kind: 'enemy',        label: 'Gegner',       color: ENTITY_COLORS['enemy']        ?? '#8E9AB0' },
   ];
 
   return (

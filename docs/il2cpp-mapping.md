@@ -89,8 +89,8 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert, wird abe
 
 - `Enemy : NetworkBehaviour` mit statischer Liste `List<Enemy> AllEnemies { get; }`.
 - `struct EnemyMovementSnapshot`: `ushort EnemyId`, `ushort Tick`, `Vector3 Position`, `Quaternion Rotation`.
-- Keine Spiel-Hilfsmethode fuer Vector3 -> Vector2 (Suche nach XZ/Flatten/ToVector2 ohne Treffer),
-  keine Positionen im Runtime-Dump.
+- Keine Spiel-Hilfsmethode fuer Vector3 -> Vector2 (Suche nach XZ/Flatten/ToVector2 ohne Treffer).
+  Positionen liegen seit schemaVersion 4 im Runtime-Dump vor (siehe unten).
 - Radar-Kandidaten (Typdeklarationen verifiziert in `sb-all-runtime.txt`, Zeilennummern dort):
   | Schema-`kind` | Typ | Basis | Zeile | Statische Liste |
   |---|---|---|---|---|
@@ -109,12 +109,19 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert, wird abe
   pro Tick zu teuer und nicht verifiziert. Bleibt offen.
 - Spielerposition: `GameplayPlayerIdentity.CurrentPlayerPosition` (Property mit Getter, Zeile 25030).
   Seit Commit `7684b90` schreibt der RuntimeDumper sie als `players[].position` (schemaVersion 4).
-- **Offen:** Achsenzuordnung Vector3 -> Vec2. `Entity.pos` ist im Schema Pflicht und nicht `unavailable`,
-  daher bleiben `entitiesUpserted` leer und `players[].pos` `unavailable`, bis ein Dump mit
-  schemaVersion 4 aus einem echten Lauf die konstante Achse belegt. Der vorhandene Dump
-  (2026-12-08 12:58, schemaVersion 3) enthaelt keine Positionen.
-- Deshalb sendet das Plugin noch kein `tick_delta`: Ohne Positionen enthielte es nur Felder, die
-  `state_snapshot` bei jeder Aenderung bereits liefert.
+- **Achsenzuordnung belegt:** `spellsight-runtime-dump.json` (schemaVersion 4, 2026-12-08 19:37)
+  enthaelt 21 Proben `players[].position`. In allen 21 ist `y = 0`, nur `x` und `z` aendern sich
+  (z. B. Zeilen 314-318 und 2834-2838). Mapping: `Vec2 { x = pos.x, y = pos.z }`.
+- `tick_delta` wird gesendet (nur bei Aenderung, `DeltaEncoder.AppendTickDelta`):
+  - `players[].pos` aus `GameplayPlayerIdentity.CurrentPlayerPosition`.
+  - Pickups und `EndBossObjective` ueber lesende Spawn-/Despawn-Postfixe (`PickupHooksActive`, `BossHooksActive`).
+  - `artifact` aus `ArtifactChestWithPickup`: lesende Postfixe auf `OnNetworkSpawn`/`OnNetworkDespawn`
+    (Zeilen 1480-1487), Position ueber Getter `Transform`, aufgesammelte Truhen per `hasBeenPickedUp` gefiltert.
+  - `enemy` aus `Enemy.AllEnemies` (Zeilen 18509/18555), Position ueber `transform.position`.
+    Gesendet werden hoechstens 64 Gegner mit dem kleinsten Abstand zum naechsten Spieler. Diese
+    Grenze ist eine eigene Festlegung, sie stammt nicht aus dem Dump.
+  - `hpFraction` fuer Gegner bleibt leer: kein HP-Getter auf `Enemy` belegt.
+  - `objective`, `scroll`, `revive_core`: weiterhin keine Positionsquelle belegt -> `unknown`.
 
 ## Spieler
 

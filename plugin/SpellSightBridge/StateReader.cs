@@ -29,6 +29,10 @@ public sealed class RawSample
     public double? Experience { get; set; }
     public bool PlayersReadFailed { get; set; }
     public List<RawPlayer> Players { get; set; }
+
+    // Kopie aus EntityReader (Main-Thread). EntitiesReadFailed: Lesen gescheitert, der Encoder behaelt den letzten Stand.
+    public bool EntitiesReadFailed { get; set; }
+    public List<RawEntity> Entities { get; set; }
 }
 
 // Liest ausschließlich Symbole, die in docs/il2cpp-mapping.md verifiziert sind
@@ -86,6 +90,9 @@ public sealed class StateReader
 
         // PlayerReader faengt seine Fehler selbst und setzt die *ReadFailed-Flags.
         PlayerReader.Read(sample);
+
+        // EntityReader faengt seine Fehler selbst und setzt EntitiesReadFailed.
+        EntityReader.Read(sample);
 
         return sample;
     }

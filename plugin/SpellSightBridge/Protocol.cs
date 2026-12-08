@@ -171,3 +171,56 @@ public sealed class RunLifecycleData
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string EndReason { get; set; }
 }
+
+// $defs/Vec2. Achsen laut Runtime-Dump: x = Vector3.x, y = Vector3.z.
+public sealed class Vec2Data
+{
+    [JsonPropertyName("x")]
+    public double X { get; set; }
+
+    [JsonPropertyName("y")]
+    public double Y { get; set; }
+}
+
+// $defs/Entity. radius ist nicht verifiziert und entfaellt. hpFraction nur beim Boss.
+public sealed class EntityData
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; }
+
+    [JsonPropertyName("kind")]
+    public string Kind { get; set; }
+
+    [JsonPropertyName("pos")]
+    public Vec2Data Pos { get; set; }
+
+    [JsonPropertyName("hpFraction")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HpFraction { get; set; }
+}
+
+// $defs/PlayerPatch. tick_delta traegt nur die Position, alles andere kommt per state_snapshot.
+public sealed class PlayerPatchData
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; }
+
+    [JsonPropertyName("pos")]
+    public object Pos { get; set; } = Protocol.Unavailable;
+}
+
+// tick_delta laut protocol/schema.json. Leere Listen werden weggelassen.
+public sealed class TickDeltaData
+{
+    [JsonPropertyName("players")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<PlayerPatchData> Players { get; set; }
+
+    [JsonPropertyName("entitiesUpserted")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<EntityData> EntitiesUpserted { get; set; }
+
+    [JsonPropertyName("entitiesRemoved")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string> EntitiesRemoved { get; set; }
+}

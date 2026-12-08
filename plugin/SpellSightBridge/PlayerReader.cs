@@ -10,6 +10,11 @@ public sealed class RawPlayer
     public string Name { get; set; }
     public string Status { get; set; }
     public int? RevivesPerformed { get; set; }
+
+    // Radar-Position aus GameplayPlayerIdentity.CurrentPlayerPosition: X = pos.x, Y = pos.z.
+    // null, wenn der Getter scheitert oder keine endlichen Werte liefert.
+    public float? PosX { get; set; }
+    public float? PosY { get; set; }
 }
 
 // Liest Party-Level und Spielerliste auf dem Main-Thread, ausschliesslich ueber Getter.
@@ -76,15 +81,38 @@ internal static class PlayerReader
             var status = id.Status;
             if (status == null) continue;
 
+            var pos = ReadPosition(id);
+
             result.Add(new RawPlayer
             {
                 ClientId = id.OwnerClientId,
                 Name = id.displayName,
                 Status = status.Value.ToString(),
                 RevivesPerformed = id.RevivesPerformed,
+                PosX = pos.HasValue ? pos.Value.x : (float?)null,
+                PosY = pos.HasValue ? pos.Value.z : (float?)null,
             });
         }
 
         return result;
+    }
+
+    // Nur der Getter CurrentPlayerPosition (Interop-Dump Zeile 25030). Fehler betreffen nur die Position.
+    private static UnityEngine.Vector3? ReadPosition(GameplayPlayerIdentity id)
+    {
+        try
+        {
+            var p = id.CurrentPlayerPosition;
+            if (float.IsNaN(p.x) || float.IsInfinity(p.x) || float.IsNaN(p.z) || float.IsInfinity(p.z))
+            {
+                return null;
+            }
+            return p;
+        }
+        catch (Exception ex)
+        {
+            LogThrottle.Warn("player-pos", "PlayerReader.Position: " + ex.GetType().Name + ": " + ex.Message);
+            return null;
+        }
     }
 }

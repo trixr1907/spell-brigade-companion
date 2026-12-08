@@ -106,7 +106,8 @@ export type EntityKind =
   | 'boss'
   | 'objective'
   | 'revive_core'
-  | 'friendly_fire_zone';
+  | 'friendly_fire_zone'
+  | 'enemy';
 
 /* ------------------------------------------------------------------ */
 /* Datenobjekte                                                        */

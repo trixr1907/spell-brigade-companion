@@ -26,12 +26,25 @@ internal sealed class DeltaEncoder
     // Letzter gesendeter Draft-Schluessel. null nach Reset: der naechste offene Store wird sofort gesendet.
     private string _lastDraftKey;
 
+    // Letzter gesendeter Radar-Stand. Leer nach Reset: der naechste tick_delta sendet alles neu.
+    private readonly Dictionary<string, EntityData> _lastEntities = new();
+    private readonly Dictionary<ulong, (float X, float Y)> _lastPlayerPos = new();
+
+    // Mindestbewegung in Welt-Einheiten, ab der eine Position erneut gesendet wird.
+    private const float PosEpsilon = 0.01f;
+    private const double HpEpsilon = 0.001;
+
     public void Reset()
     {
         _helloSent = false;
         _last = null;
         _lastDraftKey = null;
+        _lastEntities.Clear();
+        _lastPlayerPos.Clear();
     }
+
+    private static bool EntitiesCapable => EntityReader.PickupHooksActive || EntityReader.BossHooksActive
+        || EntityReader.ArtifactHooksActive || EntityReader.EnemiesActive;
 
     public List<string> Encode(RawSample sample)
     {
@@ -60,14 +73,102 @@ internal sealed class DeltaEncoder
         AppendLifecycle(sample, messages);
         AppendDraft(sample, messages);
 
-        if (_last != null && SameSnapshot(_last, sample))
+        if (_last == null || !SameSnapshot(_last, sample))
         {
-            return messages;
+            _last = sample;
+            messages.Add(Wrap("state_snapshot", BuildSnapshot(sample), sample.T));
+            // Der Snapshot traegt keine Positionen: danach alle Positionen einmal neu senden.
+            _lastPlayerPos.Clear();
         }
 
-        _last = sample;
-        messages.Add(Wrap("state_snapshot", BuildSnapshot(sample), sample.T));
+        AppendTickDelta(sample, messages);
         return messages;
+    }
+
+    // tick_delta: Spielerpositionen und Radar-Entities, nur bei Aenderung.
+    private void AppendTickDelta(RawSample sample, List<string> messages)
+    {
+        var data = new TickDeltaData();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+        if (!sample.PlayersReadFailed && sample.Players != null)
+        {
+            var present = new HashSet<ulong>();
+            foreach (var p in sample.Players)
+            {
+                // Nur Spieler, die auch im Snapshot stehen (bekannter Status).
+                if (p == null || p.Status == null || !KnownPlayerStatuses.Contains(p.Status)) continue;
+                present.Add(p.ClientId);
+                if (!p.PosX.HasValue || !p.PosY.HasValue) continue;
+
+                float x = p.PosX.Value;
+                float y = p.PosY.Value;
+                if (_lastPlayerPos.TryGetValue(p.ClientId, out var prev)
+                    && System.Math.Abs(prev.X - x) < PosEpsilon
+                    && System.Math.Abs(prev.Y - y) < PosEpsilon)
+                {
+                    continue;
+                }
+
+                _lastPlayerPos[p.ClientId] = (x, y);
+                (data.Players ??= new List<PlayerPatchData>()).Add(new PlayerPatchData
+                {
+                    Id = p.ClientId.ToString(inv),
+                    Pos = new Vec2Data { X = x, Y = y },
+                });
+            }
+
+            // Spielerliste selbst laeuft ueber state_snapshot, hier nur den Positionscache bereinigen.
+            var stale = new List<ulong>();
+            foreach (var id in _lastPlayerPos.Keys)
+            {
+                if (!present.Contains(id)) stale.Add(id);
+            }
+            foreach (var id in stale) _lastPlayerPos.Remove(id);
+        }
+
+        if (EntitiesCapable && !sample.EntitiesReadFailed && sample.Entities != null)
+        {
+            var seen = new HashSet<string>();
+            foreach (var e in sample.Entities)
+            {
+                if (e == null || e.Id == null || e.Kind == null || !seen.Add(e.Id)) continue;
+                if (_lastEntities.TryGetValue(e.Id, out var prev) && SameEntity(prev, e)) continue;
+
+                var entity = new EntityData
+                {
+                    Id = e.Id,
+                    Kind = e.Kind,
+                    Pos = new Vec2Data { X = e.X, Y = e.Y },
+                    HpFraction = e.HpFraction,
+                };
+                _lastEntities[e.Id] = entity;
+                (data.EntitiesUpserted ??= new List<EntityData>()).Add(entity);
+            }
+
+            var removed = new List<string>();
+            foreach (var id in _lastEntities.Keys)
+            {
+                if (!seen.Contains(id)) removed.Add(id);
+            }
+            foreach (var id in removed) _lastEntities.Remove(id);
+            if (removed.Count > 0) data.EntitiesRemoved = removed;
+        }
+
+        if (data.Players == null && data.EntitiesUpserted == null && data.EntitiesRemoved == null)
+        {
+            return;
+        }
+
+        messages.Add(Wrap("tick_delta", data, sample.T));
+    }
+
+    private static bool SameEntity(EntityData prev, RawEntity e)
+    {
+        if (prev.Kind != e.Kind) return false;
+        if (System.Math.Abs(prev.Pos.X - e.X) >= PosEpsilon || System.Math.Abs(prev.Pos.Y - e.Y) >= PosEpsilon) return false;
+        if (prev.HpFraction.HasValue != e.HpFraction.HasValue) return false;
+        return !prev.HpFraction.HasValue || System.Math.Abs(prev.HpFraction.Value - e.HpFraction.Value) < HpEpsilon;
     }
 
     private void AppendLifecycle(RawSample sample, List<string> messages)
@@ -137,8 +238,16 @@ internal sealed class DeltaEncoder
         // rerollsLeft, offers[].spell und chosenIndex bleiben darin unavailable bzw. null.
         capabilities["draft"] = "available";
 
-        // Spielerliste aus GameplayPlayerManager.Identities (PlayerReader.cs). pos ist bis Welle 2 unavailable.
+        // Spielerliste aus GameplayPlayerManager.Identities (PlayerReader.cs).
+        // pos kommt per tick_delta aus GameplayPlayerIdentity.CurrentPlayerPosition.
         capabilities["players"] = "available";
+
+        // Radar aus lesenden Spawn-/Despawn-Postfixen (EntityReader.cs): potion, magnet, boss.
+        // scroll, artifact, objective, revive_core und friendly_fire_zone sind nicht belegt und werden nie gesendet.
+        if (EntitiesCapable)
+        {
+            capabilities["entities"] = "available";
+        }
 
         // combat_event aus lesenden TakeDamage-Postfixen (CombatHook.cs). Nur melden, wenn der Patch aktiv ist.
         // isDot, isBoss, targetType und pos bleiben darin unavailable.

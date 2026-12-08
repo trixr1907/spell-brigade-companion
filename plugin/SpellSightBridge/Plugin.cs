@@ -43,6 +43,17 @@ public class Plugin : BasePlugin
         CombatHook.EnemyHookActive = TryPatch(typeof(EnemyDamageHook), "EnemyHealthContainer.TakeDamage");
         CombatHook.PlayerHookActive = TryPatch(typeof(PlayerDamageHook), "PlayerHealthContainer.TakeDamage");
 
+        // Lesende Spawn-/Despawn-Postfixe fuer tick_delta. Ohne beide Haelften bleibt die jeweilige Quelle aus.
+        bool healthPickups = TryPatch(typeof(HealthPickupSpawnHook), "HealthPickup.OnNetworkSpawn")
+            && TryPatch(typeof(HealthPickupDespawnHook), "HealthPickup.OnNetworkDespawn");
+        bool magnetPickups = TryPatch(typeof(MagnetPickupSpawnHook), "MagnetPickup.OnNetworkSpawn")
+            && TryPatch(typeof(MagnetPickupDespawnHook), "MagnetPickup.OnNetworkDespawn");
+        EntityReader.PickupHooksActive = healthPickups && magnetPickups;
+        EntityReader.BossHooksActive = TryPatch(typeof(BossObjectiveSpawnHook), "EndBossObjective.OnNetworkSpawn")
+            && TryPatch(typeof(BossObjectiveDestroyHook), "EndBossObjective.OnDestroy");
+        EntityReader.ArtifactHooksActive = TryPatch(typeof(ArtifactChestSpawnHook), "ArtifactChestWithPickup.OnNetworkSpawn")
+            && TryPatch(typeof(ArtifactChestDespawnHook), "ArtifactChestWithPickup.OnNetworkDespawn");
+
         Log.LogInfo(NAME + " geladen. Bridge-Poller aktiv.");
     }
 

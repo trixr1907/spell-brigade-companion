@@ -11,7 +11,7 @@ Werte, die das Spiel nicht liefert oder die nur der Host kennt, zeigt das Cockpi
 
 ## Stand der Live-Daten
 
-Das Plugin sendet derzeit `hello`, `state_snapshot` (Run aktiv, aktuelle Welle), `run_lifecycle` und `draft_state` (Store offen, Store-Typ, Angebote mit Titel und Beschreibung, Infusions-Element, verbleibende Spieler; Rerolls und Spell werden als nicht verfügbar gemeldet). Die Events `tick_delta` und `combat_event` liefert bisher nur der Mock-Feeder. Sie werden im Plugin erst verdrahtet, wenn die nötigen Spielsymbole über den Runtime-Dump oder die Interop-Assemblies bestätigt sind.
+Das Plugin sendet derzeit `hello`, `state_snapshot` (Run aktiv, aktuelle Welle), `run_lifecycle` und `draft_state` (Store offen, Store-Typ, Angebote mit Titel und Beschreibung, Infusions-Element, verbleibende Spieler; Rerolls und Spell werden als nicht verfügbar gemeldet). Zusätzlich sendet es `combat_event` aus lesenden `TakeDamage`-Postfixen (Schaden und Friendly Fire) und `tick_delta` mit Spielerpositionen und Radar-Entities: Pickups, Boss, Artefakt-Truhen und bis zu 64 Gegner, die den Spielern am nächsten sind. Gegner werden ohne HP-Anteil gesendet, weil dafür kein Spielsymbol belegt ist. Ziele (`objective`), Schriftrollen und Revive-Kerne bleiben `unknown`.
 
 ## Voraussetzungen
 
