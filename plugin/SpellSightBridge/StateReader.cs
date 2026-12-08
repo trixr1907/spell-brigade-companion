@@ -15,6 +15,13 @@ public sealed class RawSample
     // Kopie aus EndHook (Main-Thread). EndSignal zählt HandleEnd-Aufrufe, EndReason ist der letzte Grund.
     public long EndSignal { get; set; }
     public string EndReason { get; set; }
+
+    // Kopie aus DraftReader (Main-Thread). DraftReadFailed: Lesen gescheitert, der Encoder behaelt den letzten Draft-Zustand.
+    public bool DraftReadFailed { get; set; }
+    public bool DraftOpen { get; set; }
+    public string DraftStoreType { get; set; }
+    public int? DraftPlayersLeft { get; set; }
+    public List<RawDraftOffer> DraftOffers { get; set; }
 }
 
 // Liest ausschließlich Symbole, die in docs/il2cpp-mapping.md verifiziert sind
@@ -52,6 +59,16 @@ public sealed class StateReader
         {
             sample.RunActive = run.runHasStarted;
             sample.Wave = ReadWave(run.CurrentWave);
+        }
+
+        try
+        {
+            DraftReader.Read(sample);
+        }
+        catch (Exception ex)
+        {
+            sample.DraftReadFailed = true;
+            LogThrottle.Warn("draft", "DraftReader.Read: " + ex.GetType().Name + ": " + ex.Message);
         }
 
         return sample;

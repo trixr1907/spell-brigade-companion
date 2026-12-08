@@ -23,10 +23,14 @@ internal sealed class DeltaEncoder
     private bool _waitForInactive;
     private long _consumedEndSignal;
 
+    // Letzter gesendeter Draft-Schluessel. null nach Reset: der naechste offene Store wird sofort gesendet.
+    private string _lastDraftKey;
+
     public void Reset()
     {
         _helloSent = false;
         _last = null;
+        _lastDraftKey = null;
     }
 
     public List<string> Encode(RawSample sample)
@@ -53,6 +57,7 @@ internal sealed class DeltaEncoder
         }
 
         AppendLifecycle(sample, messages);
+        AppendDraft(sample, messages);
 
         if (_last != null && _last.RunActive == sample.RunActive && _last.Wave == sample.Wave)
         {
@@ -127,6 +132,10 @@ internal sealed class DeltaEncoder
             capabilities[name] = "unavailable";
         }
 
+        // draft_state wird aus verifizierten StoreManager-/StoreItem-Membern gelesen (DraftState.cs).
+        // rerollsLeft, offers[].spell und chosenIndex bleiben darin unavailable bzw. null.
+        capabilities["draft"] = "available";
+
         return new HelloData
         {
             IsHost = sample.IsHost,
@@ -134,6 +143,77 @@ internal sealed class DeltaEncoder
             Wizard = Protocol.Unavailable,
             Capabilities = capabilities,
         };
+    }
+
+    private void AppendDraft(RawSample sample, List<string> messages)
+    {
+        if (sample.DraftReadFailed)
+        {
+            return;
+        }
+
+        string key = DraftReader.Key(sample);
+        if (key == _lastDraftKey)
+        {
+            return;
+        }
+
+        bool first = _lastDraftKey == null;
+        _lastDraftKey = key;
+
+        // Ein geschlossener Store direkt nach hello ist kein Ereignis.
+        if (first && !sample.DraftOpen)
+        {
+            return;
+        }
+
+        messages.Add(Wrap("draft_state", BuildDraft(sample), sample.T));
+    }
+
+    private static DraftStateData BuildDraft(RawSample sample)
+    {
+        var data = new DraftStateData
+        {
+            Open = sample.DraftOpen,
+            StoreType = sample.DraftOpen && sample.DraftStoreType != null ? (object)sample.DraftStoreType : Protocol.Unavailable,
+            RerollsLeft = Protocol.Unavailable,
+            PlayersLeftToChoose = sample.DraftOpen && sample.DraftPlayersLeft.HasValue ? (object)sample.DraftPlayersLeft.Value : Protocol.Unavailable,
+            ChosenIndex = null,
+        };
+
+        // generationType ist Pflicht und muss ein Enum-Wert sein. Ohne bekannten Store-Typ keine Angebote.
+        if (!sample.DraftOpen || sample.DraftStoreType == null || sample.DraftOffers == null)
+        {
+            return data;
+        }
+
+        foreach (var o in sample.DraftOffers)
+        {
+            // titleEntry/descriptionEntry sind Pflicht. Fehlen sie, wird das Angebot nicht erfunden.
+            if (o.TitleEntry == null || o.DescriptionEntry == null)
+            {
+                continue;
+            }
+
+            var offer = new DraftOfferData
+            {
+                Index = o.Index,
+                // Ein Store hat genau einen CurrentStoreType, er gilt fuer alle Angebote.
+                GenerationType = sample.DraftStoreType,
+                TitleEntry = o.TitleEntry,
+                DescriptionEntry = o.DescriptionEntry,
+                Spell = Protocol.Unavailable,
+            };
+
+            if (o.IsInfusion)
+            {
+                offer.Element = DraftReader.IsKnownElement(o.Element) ? (object)o.Element : Protocol.Unavailable;
+            }
+
+            data.Offers.Add(offer);
+        }
+
+        return data;
     }
 
     private static StateSnapshotData BuildSnapshot(RawSample sample)
