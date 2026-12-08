@@ -10,6 +10,8 @@ public class Poller : MonoBehaviour
 
     private BridgeClient _client;
     private StateReader _reader;
+    private RuntimeDumper _dumper;
+    private bool _dumpDone;
     private float _timer;
 
     public Poller(IntPtr ptr) : base(ptr) { }
@@ -18,12 +20,23 @@ public class Poller : MonoBehaviour
     {
         _client = new BridgeClient();
         _reader = new StateReader();
+        _dumper = new RuntimeDumper();
         _client.Start();
         _reader.DiscoverAndLog();
     }
 
     private void Update()
     {
+        // One-Shot-Runtime-Dump: so früh wie möglich nach Spielstart (Main-Thread erforderlich)
+        if (!_dumpDone)
+        {
+            try { _dumpDone = _dumper.TryDump(); }
+            catch (Exception ex)
+            {
+                LogThrottle.Warn("poller-dump", "Poller.Update (dump): " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+
         _timer += Time.unscaledDeltaTime;
         if (_timer < SampleIntervalSeconds) return;
         _timer = 0f;
@@ -45,5 +58,6 @@ public class Poller : MonoBehaviour
         _client?.Stop();
         _client = null;
         _reader = null;
+        _dumper = null;
     }
 }
