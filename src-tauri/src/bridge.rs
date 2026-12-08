@@ -196,4 +196,42 @@ mod tests {
             }
         });
     }
+
+    #[test]
+    fn feeder_szenario_kommt_auf_port_19420_an() {
+        let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../tools/mock-server/feeder.mjs");
+        tauri::async_runtime::block_on(async {
+            let listener = TcpListener::bind(BIND_ADDR)
+                .await
+                .expect("Port 19420 ist belegt; laeuft das Cockpit oder ein anderer Server?");
+            let (tx, rx) = mpsc::channel::<BridgeEvent>();
+            let sink: Sink = Arc::new(move |event| {
+                let _ = tx.send(event);
+            });
+            tauri::async_runtime::spawn(serve(listener, sink));
+
+            let status = std::process::Command::new("node")
+                .args([script, "--scenario", "combat", "--speed", "10"])
+                .status()
+                .expect("node konnte nicht gestartet werden");
+            assert!(status.success(), "Feeder endete mit Fehler");
+            tokio::time::sleep(Duration::from_millis(500)).await;
+
+            let events: Vec<BridgeEvent> = rx.try_iter().collect();
+            assert!(
+                matches!(events.first(), Some(BridgeEvent::Connected)),
+                "erstes Ereignis muss Connected sein"
+            );
+            let states: Vec<&serde_json::Value> = events
+                .iter()
+                .filter_map(|e| match e {
+                    BridgeEvent::State { data } => Some(data),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(states.len(), 485, "Anzahl der Szenario-Nachrichten");
+            assert_eq!(states[0]["type"], "hello");
+            assert!(states.iter().all(|d| d["v"] == 1), "Envelope-Version v muss 1 sein");
+        });
+    }
 }
