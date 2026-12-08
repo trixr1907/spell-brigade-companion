@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
 using BepInEx;
 using Il2CppInterop.Runtime;
 using Unity.Netcode;
@@ -10,145 +13,256 @@ using UnityEngine;
 
 namespace SpellSightBridge;
 
-// Strikt lesender One-Shot-Runtime-Dumper.
-// Wird einmalig nach Spielstart auf dem Unity-Main-Thread aufgerufen,
-// sobald NetworkManager.IsListening == true und RunManager.Instance != null.
-// Schreibt BepInEx/config/spellsight-runtime-dump.json.
-// KEINE Schreibzugriffe auf Spielobjekte.
-public sealed class RuntimeDumper
+// Strikt lesender, mehrstufiger Runtime-Dumper.
+//
+// Erkennt auf dem Unity-Main-Thread Phasenwechsel (run_start, combat_sample,
+// store_open, store_update, store_close, run_end, session_end) und kopiert die
+// Werte in flache DTOs. Ein Hintergrund-Thread serialisiert das Gesamtdokument
+// und schreibt es nach jeder neuen Phase sofort atomar nach
+// BepInEx/config/spellsight-runtime-dump.json (tmp-Datei + Move).
+//
+// Es werden ausschließlich Getter und Abfrage-Methoden gelesen, die in
+// docs/il2cpp-mapping.md verifiziert sind. KEINE Schreibzugriffe auf Spielobjekte.
+// Nicht lesbare Werte werden als {"status":"unavailable"} markiert.
+public sealed class RuntimeDumper : IDisposable
 {
+    private const int DocumentSchemaVersion = 2;
+    private const float CombatSampleIntervalSeconds = 15f;
+    private const int MaxCombatSamplesPerRun = 20;
+    private const int MaxPhasesPerSession = 400;
+    private const int WriterShutdownTimeoutMs = 2_000;
+
     private static readonly string OutputPath = Path.Combine(
         Paths.ConfigPath, "spellsight-runtime-dump.json");
+    private static readonly string TempPath = OutputPath + ".tmp";
 
-    private bool _done;
-
-    // Aufruf aus Poller.Update() auf dem Main-Thread. Gibt true zurück, wenn der Dump
-    // erzeugt wurde (einmalig), damit der Poller aufhören kann zu prüfen.
-    public bool TryDump()
+    private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        if (_done) return true;
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    // Übergabe Main-Thread -> Writer-Thread (lock-free).
+    private readonly ConcurrentQueue<DumpPhase> _pending = new();
+    private readonly SemaphoreSlim _signal = new(0);
+    private readonly CancellationTokenSource _cts = new();
+    private readonly object _writeLock = new();
+    private readonly RuntimeDumpDocument _document;
+    private readonly Task _writer;
+
+    // Zustand der Phasenerkennung, nur auf dem Main-Thread benutzt.
+    private bool _runActive;
+    private bool _storeOpen;
+    private bool _lastRerollUsed;
+    private string _lastStoreSignature = string.Empty;
+    private int _runIndex;
+    private int _combatSamplesThisRun;
+    private float _nextCombatSampleAt;
+    private long _seq;
+    private bool _limitLogged;
+    private bool _disposed;
+
+    // Aufruf aus Poller.Awake() auf dem Main-Thread.
+    public RuntimeDumper()
+    {
+        _document = new RuntimeDumpDocument
+        {
+            SchemaVersion = DocumentSchemaVersion,
+            GameVersion = Protocol.GameVersion,
+            PluginVersion = Protocol.PluginVersion,
+            SessionStartedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            Enums = BuildEnumTables(),
+        };
+        _writer = Task.Run(WriterLoop);
+        Plugin.Log.LogInfo("RuntimeDumper aktiv (mehrstufig) -> " + OutputPath);
+    }
+
+    // Aufruf aus Poller.Update() auf dem Main-Thread, im 10-Hz-Takt des Samplers.
+    public void Tick(float now)
+    {
+        if (_disposed) return;
 
         try
         {
             var net = NetworkManager.Singleton;
-            if (net == null || !net.IsListening) return false;
+            bool listening = net != null && SafeRead(() => net.IsListening);
+            var run = listening ? SafeRead(() => RunManager.Instance) : null;
+            bool runActive = run != null && SafeRead(() => run.runHasStarted);
 
-            var run = RunManager.Instance;
-            if (run == null) return false;
-
-            _done = true;
-            var dump = BuildDump(net, run);
-            var json = JsonSerializer.Serialize(dump, new JsonSerializerOptions
+            if (runActive && !_runActive)
             {
-                WriteIndented = true,
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-            });
-            File.WriteAllText(OutputPath, json);
-            Plugin.Log.LogInfo("RuntimeDumper: Dump geschrieben -> " + OutputPath);
+                _runIndex++;
+                _combatSamplesThisRun = 0;
+                _nextCombatSampleAt = now + CombatSampleIntervalSeconds;
+                Emit(BuildRunPhase("run_start", now, net, run));
+            }
+            else if (!runActive && _runActive)
+            {
+                var end = BuildRunPhase("run_end", now, net, run);
+                end.RunEndReason = Protocol.Unavailable;
+                Emit(end);
+                _storeOpen = false;
+                _lastStoreSignature = string.Empty;
+            }
+            _runActive = runActive;
+
+            if (!runActive) return;
+
+            TickStore(now, net);
+
+            if (!_storeOpen
+                && _combatSamplesThisRun < MaxCombatSamplesPerRun
+                && now >= _nextCombatSampleAt)
+            {
+                _combatSamplesThisRun++;
+                _nextCombatSampleAt = now + CombatSampleIntervalSeconds;
+                Emit(BuildRunPhase("combat_sample", now, net, run));
+            }
         }
         catch (Exception ex)
         {
-            LogThrottle.Warn("dumper", "RuntimeDumper.TryDump: " + ex.GetType().Name + ": " + ex.Message);
+            LogThrottle.Warn("dumper-tick", "RuntimeDumper.Tick: " + ex.GetType().Name + ": " + ex.Message);
         }
-
-        return _done;
     }
 
-    private static RuntimeDump BuildDump(NetworkManager net, RunManager run)
+    private void TickStore(float now, NetworkManager net)
     {
-        var dump = new RuntimeDump
+        var sm = SafeRead(() => StoreManager.Instance);
+        bool storeOpen = sm != null && SafeRead(() => sm.IsShopPanelActive);
+
+        if (storeOpen)
         {
-            SchemaVersion = 1,
-            GameVersion = Protocol.GameVersion,
-            CapturedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            IsHost = net.IsHost,
+            bool rerollUsed = SafeRead(() => sm.hasUsedRerollThisStore);
+            string signature = StoreSignature(sm);
+
+            if (!_storeOpen)
+            {
+                Emit(BuildStorePhase("store_open", now, net, sm));
+            }
+            else if (rerollUsed != _lastRerollUsed || signature != _lastStoreSignature)
+            {
+                // Reroll oder neu befülltes Angebot im selben Store.
+                Emit(BuildStorePhase("store_update", now, net, sm));
+            }
+
+            _lastRerollUsed = rerollUsed;
+            _lastStoreSignature = signature;
+        }
+        else if (_storeOpen)
+        {
+            var close = NewPhase("store_close", now, net);
+            close.Store = sm == null ? null : ReadStore(sm, includeItems: false);
+            Emit(close);
+            _lastStoreSignature = string.Empty;
+            _lastRerollUsed = false;
+        }
+
+        _storeOpen = storeOpen;
+    }
+
+    // Billige Änderungserkennung: Anzahl + native Pointer der angebotenen Items.
+    private static string StoreSignature(StoreManager sm)
+    {
+        var list = SafeRead(() => sm.itemsCurrentlyInStore);
+        if (list == null) return "null";
+
+        int count = SafeRead(() => list.Count);
+        var parts = new string[count + 1];
+        parts[0] = count.ToString();
+        for (int i = 0; i < count; i++)
+        {
+            var item = SafeRead(() => list[i]);
+            parts[i + 1] = item == null ? "0" : item.Pointer.ToString("X");
+        }
+        return string.Join("|", parts);
+    }
+
+    private DumpPhase NewPhase(string name, float now, NetworkManager net)
+    {
+        return new DumpPhase
+        {
+            Phase = name,
+            RunIndex = _runIndex,
+            CapturedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            SessionTimeSeconds = now,
+            IsListening = net != null && SafeRead(() => net.IsListening),
+            IsHost = net == null ? null : SafeRead(() => (bool?)net.IsHost),
         };
+    }
 
-        // --- RunManager ---
-        dump.RunManager = SafeRead(() => new RuntimeDump.RunManagerInfo
+    private DumpPhase BuildRunPhase(string name, float now, NetworkManager net, RunManager run)
+    {
+        var phase = NewPhase(name, now, net);
+        phase.RunManager = run == null ? null : ReadRunManager(run);
+        phase.PartyLevel = ReadPartyLevel();
+        phase.Players = ReadPlayers();
+        return phase;
+    }
+
+    private DumpPhase BuildStorePhase(string name, float now, NetworkManager net, StoreManager sm)
+    {
+        var phase = NewPhase(name, now, net);
+        phase.PartyLevel = ReadPartyLevel();
+        phase.Store = ReadStore(sm, includeItems: true);
+        return phase;
+    }
+
+    private void Emit(DumpPhase phase)
+    {
+        if (_disposed) return;
+
+        if (_seq >= MaxPhasesPerSession)
         {
-            RunHasStarted = run.runHasStarted,
-            CurrentRunTimeSeconds = run.currentRunTimeInSeconds,
-            CurrentWave = ReadNetworkVar(run.CurrentWave),
-            CycleNumber = ReadNetworkVar(run.CycleNumber),
-            HighestStrongerEnemiesCurseStacks = run.highestStrongerEnemiesCurseStacks,
-        });
+            if (!_limitLogged)
+            {
+                _limitLogged = true;
+                Plugin.Log.LogWarning("RuntimeDumper: Phasenlimit " + MaxPhasesPerSession + " erreicht, weitere Phasen werden verworfen.");
+            }
+            return;
+        }
 
-        // --- PartyLevelManager ---
-        dump.PartyLevel = SafeRead(() =>
+        phase.Seq = ++_seq;
+        _pending.Enqueue(phase);
+        _signal.Release();
+        Plugin.Log.LogInfo("RuntimeDumper: Phase " + phase.Phase + " (#" + phase.Seq + ", Run " + phase.RunIndex + ") erfasst.");
+    }
+
+    // ---------------------------------------------------------------- Leser (Main-Thread)
+
+    private static RuntimeDump.RunManagerInfo ReadRunManager(RunManager run)
+    {
+        return SafeRead(() => new RuntimeDump.RunManagerInfo
+        {
+            RunHasStarted = SafeRead(() => run.runHasStarted),
+            CurrentRunTimeSeconds = SafeRead(() => (float?)run.currentRunTimeInSeconds),
+            CurrentWave = SafeRead(() => ReadNetworkVar(run.CurrentWave)),
+            CycleNumber = SafeRead(() => ReadNetworkVar(run.CycleNumber)),
+            HighestStrongerEnemiesCurseStacks = SafeRead(() => (int?)run.highestStrongerEnemiesCurseStacks),
+        });
+    }
+
+    private static RuntimeDump.PartyLevelInfo ReadPartyLevel()
+    {
+        return SafeRead(() =>
         {
             var plm = PartyLevelManager.Instance;
             if (plm == null) return null;
             return new RuntimeDump.PartyLevelInfo
             {
-                Level = plm.level,
-                CurrentExperience = ReadNetworkVar(plm.currentExperience),
+                Level = SafeRead(() => (int?)plm.level),
+                CurrentExperience = SafeRead(() => ReadNetworkVar(plm.currentExperience)),
             };
         });
+    }
 
-        // --- StoreManager ---
-        dump.Store = SafeRead(() =>
-        {
-            var sm = StoreManager.Instance;
-            if (sm == null) return null;
-            var info = new RuntimeDump.StoreInfo
-            {
-                IsShopPanelActive = sm.IsShopPanelActive,
-                CurrentStoreType = sm.CurrentStoreType.ToString(),
-                HasPlayersLeftToChoose = sm.HasPlayersLeftToChoose(),
-                PlayersLeftToChooseCount = sm.GetPlayersLeftToChooseCount(),
-                HasUsedRerollThisStore = sm.hasUsedRerollThisStore,
-            };
-
-            // Reroller
-            var reroller = SafeRead(() => sm.GetReroller());
-            if (reroller != null)
-            {
-                info.RerollerCanReroll = SafeRead(() => reroller.CanReroll());
-                info.RerollerRerollsAvailable = SafeRead(() => reroller.RerollsAreAvailable());
-                info.RerollerInfoParameter = SafeRead(() => reroller.GetRerollInfoParameter());
-            }
-
-            // Angebotene Items – nur verifizierte Member (ImprovementItem, ArtifactItem)
-            var items = new List<RuntimeDump.StoreItemInfo>();
-            var list = SafeRead(() => sm.itemsCurrentlyInStore);
-            if (list != null)
-            {
-                for (int i = 0; i < list.Count; i++)
-                {
-                    var item = SafeRead(() => list[i]);
-                    if (item == null) continue;
-                    var entry = new RuntimeDump.StoreItemInfo
-                    {
-                        TypeName = item.GetIl2CppType()?.Name ?? "unknown",
-                    };
-                    if (item is ImprovementItem imp)
-                    {
-                        entry.Stat = imp.Stat.ToString();
-                        entry.Value = imp.Value;
-                        entry.Rarity = imp.Rarity.ToString();
-                    }
-                    else if (item is ArtifactItem art)
-                    {
-                        entry.ArtifactDataName = SafeRead(() => art.Data?.name);
-                    }
-                    items.Add(entry);
-                }
-            }
-            info.ItemsCurrentlyInStore = items;
-            return info;
-        });
-
-        // --- GameplayPlayerManager – alle Spieler ---
-        // Identities (GameplayPlayerIdentity) trägt Status + OwnerClientId.
-        // TargetablePlayers (GameplayPlayer) trägt healthContainer.
-        // Beide sind verifiziert (docs/il2cpp-mapping.md).
-        dump.Players = SafeRead(() =>
+    private static List<RuntimeDump.PlayerInfo> ReadPlayers()
+    {
+        return SafeRead(() =>
         {
             var gpm = GameplayPlayerManager.Instance;
             if (gpm == null) return null;
-            var result = new List<RuntimeDump.PlayerInfo>();
 
+            var result = new List<RuntimeDump.PlayerInfo>();
             var identities = gpm.Identities;
             if (identities == null) return result;
 
@@ -157,45 +271,259 @@ public sealed class RuntimeDumper
                 var id = SafeRead(() => identities[i]);
                 if (id == null) continue;
 
-                // HP: GameplayPlayer für diese ClientId holen (GetClientPlayer verifiziert)
-                var gp = SafeRead(() => gpm.GetClientPlayer(id.OwnerClientId));
+                ulong clientId = SafeRead(() => id.OwnerClientId);
+                var gp = SafeRead(() => gpm.GetClientPlayer(clientId));
 
                 result.Add(new RuntimeDump.PlayerInfo
                 {
-                    ClientId = id.OwnerClientId,
-                    // GameplayPlayerIdentity.Status : NetworkVariable<PlayerStatus> (verifiziert)
+                    ClientId = clientId,
                     Status = SafeRead(() => ReadNetworkVar(id.Status)?.ToString()) ?? "unknown",
                     DisplayName = SafeRead(() => id.displayName),
-                    RevivesPerformed = id.RevivesPerformed,
+                    RevivesPerformed = SafeRead(() => (int?)id.RevivesPerformed),
                     IsLocalPlayer = gp != null && SafeRead(() => gpm.IsPlayerLocalPlayer(gp)),
-                    // MaxHealth/CurrentHealth sind auf HealthContainer verifiziert (nur get); SafeRead liefert bei Fehlern null
                     MaxHp = gp == null ? null : SafeRead(() => (float?)gp.healthContainer?.MaxHealth),
                     CurrentHp = gp == null ? null : SafeRead(() => (float?)gp.healthContainer?.CurrentHealth),
                 });
             }
             return result;
         });
-
-        // --- StatType-Stichprobe: alle verifizieren StatType-Werte als Enum-Dump ---
-        dump.StatTypeValues = SafeRead(() =>
-        {
-            var d = new Dictionary<string, int>();
-            foreach (var v in System.Enum.GetValues(typeof(StatType)))
-                d[v.ToString()] = (int)v;
-            return d;
-        });
-
-        // --- ElementType-Enum-Dump ---
-        dump.ElementTypeValues = SafeRead(() =>
-        {
-            var d = new Dictionary<string, int>();
-            foreach (var v in System.Enum.GetValues(typeof(ElementType)))
-                d[v.ToString()] = (int)v;
-            return d;
-        });
-
-        return dump;
     }
+
+    private static RuntimeDump.StoreInfo ReadStore(StoreManager sm, bool includeItems)
+    {
+        return SafeRead(() =>
+        {
+            var info = new RuntimeDump.StoreInfo
+            {
+                IsShopPanelActive = SafeRead(() => sm.IsShopPanelActive),
+                CurrentStoreType = SafeRead(() => sm.CurrentStoreType.ToString()),
+                HasPlayersLeftToChoose = SafeRead(() => (bool?)sm.HasPlayersLeftToChoose()),
+                PlayersLeftToChooseCount = SafeRead(() => (int?)sm.GetPlayersLeftToChooseCount()),
+                PlayersWhoHaveMadeAChoiceCount = SafeRead(() => (int?)sm.playersWhoHaveMadeAChoice?.Count),
+                HasUsedRerollThisStore = SafeRead(() => (bool?)sm.hasUsedRerollThisStore),
+                HasRerollFinalUpgrade = SafeRead(() => (bool?)sm.HasRerollFinalUpgrade()),
+                // Kein verifiziertes Feld für verbleibende Rerolls (docs/il2cpp-mapping.md, "Offen").
+                RerollsRemaining = Protocol.Unavailable,
+            };
+
+            var reroller = SafeRead(() => sm.GetReroller());
+            if (reroller != null)
+            {
+                info.RerollerCanReroll = SafeRead(() => (bool?)reroller.CanReroll());
+                info.RerollerRerollsAvailable = SafeRead(() => (bool?)reroller.RerollsAreAvailable());
+                info.RerollerInfoParameter = SafeRead(() => reroller.GetRerollInfoParameter());
+                info.RerollerInfoTerm = SafeRead(() => reroller.GetInfoTerm());
+            }
+
+            if (includeItems)
+            {
+                info.ItemsCurrentlyInStore = ReadStoreItems(sm);
+            }
+            return info;
+        });
+    }
+
+    private static List<RuntimeDump.StoreItemInfo> ReadStoreItems(StoreManager sm)
+    {
+        var items = new List<RuntimeDump.StoreItemInfo>();
+        var list = SafeRead(() => sm.itemsCurrentlyInStore);
+        if (list == null) return items;
+
+        int count = SafeRead(() => list.Count);
+        for (int i = 0; i < count; i++)
+        {
+            var item = SafeRead(() => list[i]);
+            if (item == null) continue;
+            items.Add(ReadStoreItem(item));
+        }
+        return items;
+    }
+
+    // Il2CppInterop liefert Listen-Elemente als StoreItem-Wrapper. Ein C#-"is"-Test auf
+    // abgeleitete Typen greift dort nicht, deshalb TryCast<T>() (prüft den nativen Typ).
+    private static RuntimeDump.StoreItemInfo ReadStoreItem(StoreItem item)
+    {
+        var entry = new RuntimeDump.StoreItemInfo
+        {
+            TypeName = SafeRead(() => item.GetIl2CppType()?.Name) ?? "unknown",
+            TitleEntry = SafeRead(() => item.TitleEntry),
+            DescriptionEntry = SafeRead(() => item.DescriptionEntry),
+            BanCost = SafeRead(() => (int?)item.BanCost),
+            PinCost = SafeRead(() => (int?)item.PinCost),
+        };
+
+        var improvement = SafeRead(() => item.TryCast<ImprovementItem>());
+        if (improvement != null)
+        {
+            entry.Stat = SafeRead(() => improvement.Stat.ToString());
+            entry.Value = SafeRead(() => (float?)improvement.Value);
+            entry.Rarity = SafeRead(() => improvement.Rarity.ToString());
+        }
+
+        var character = SafeRead(() => item.TryCast<CharacterImprovementItem>());
+        if (character != null)
+        {
+            entry.StatLimitForOffer = SafeRead(() => (float?)character.statLimitForOffer);
+        }
+
+        var spellImprovement = SafeRead(() => item.TryCast<SpellImprovementItem>());
+        if (spellImprovement != null)
+        {
+            entry.SpellConfiguration = SafeRead(() => Describe(spellImprovement.Configuration));
+        }
+
+        var spell = SafeRead(() => item.TryCast<SpellItem>());
+        if (spell != null)
+        {
+            entry.SpellConfiguration = SafeRead(() => Describe(spell.Configuration));
+        }
+
+        var infusion = SafeRead(() => item.TryCast<SpellInfusionItem>());
+        if (infusion != null)
+        {
+            entry.Element = SafeRead(() => infusion.Element.ToString());
+            entry.SpellConfiguration = SafeRead(() => Describe(infusion.Configuration));
+        }
+
+        var variant = SafeRead(() => item.TryCast<SpellVariantItem>());
+        if (variant != null)
+        {
+            var data = SafeRead(() => variant.Data);
+            if (data != null)
+            {
+                entry.VariantDataName = SafeRead(() => data.name);
+                entry.SpellConfiguration = SafeRead(() => Describe(data.Configuration));
+                entry.SpellVariant = SafeRead(() => data.SpellVariant.ToString());
+                entry.RepeatAmount = SafeRead(() => (int?)data.RepeatAmount);
+                entry.StaticStatModifierCount = SafeRead(() => (int?)data.StatModifiers?.Count);
+                entry.DynamicStatModifierParameters = SafeRead(() =>
+                {
+                    var src = data.DynamicStatModifierParameters;
+                    if (src == null) return null;
+                    var values = new List<float>(src.Count);
+                    for (int k = 0; k < src.Count; k++) values.Add(src[k]);
+                    return values;
+                });
+            }
+        }
+
+        var artifact = SafeRead(() => item.TryCast<ArtifactItem>());
+        if (artifact != null)
+        {
+            entry.ArtifactDataName = SafeRead(() => artifact.Data?.name);
+        }
+
+        return entry;
+    }
+
+    // ToString() des IL2CPP-Objekts; bei Unity-Objekten ist das "Name (Typ)".
+    private static string Describe<T>(T obj) where T : class
+    {
+        return obj?.ToString();
+    }
+
+    private static Dictionary<string, Dictionary<string, long>> BuildEnumTables()
+    {
+        var tables = new Dictionary<string, Dictionary<string, long>>();
+        AddEnum<StatType>(tables);
+        AddEnum<ElementType>(tables);
+        AddEnum<RarityType>(tables);
+        AddEnum<StoreType>(tables);
+        AddEnum<StoreGenerationType>(tables);
+        AddEnum<PlayerStatus>(tables);
+        AddEnum<RunEndReason>(tables);
+        AddEnum<RunState>(tables);
+        return tables;
+    }
+
+    private static void AddEnum<TEnum>(Dictionary<string, Dictionary<string, long>> tables) where TEnum : struct, Enum
+    {
+        try
+        {
+            var map = new Dictionary<string, long>();
+            foreach (var v in Enum.GetValues(typeof(TEnum)))
+                map[v.ToString()] = Convert.ToInt64(v);
+            tables[typeof(TEnum).Name] = map;
+        }
+        catch (Exception ex)
+        {
+            LogThrottle.Warn("dumper-enum", "RuntimeDumper enum " + typeof(TEnum).Name + ": " + ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+
+    // ---------------------------------------------------------------- Writer (Hintergrund)
+
+    private async Task WriterLoop()
+    {
+        var token = _cts.Token;
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                await _signal.WaitAsync(token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            FlushPending();
+        }
+    }
+
+    private void FlushPending()
+    {
+        lock (_writeLock)
+        {
+            bool any = false;
+            while (_pending.TryDequeue(out var phase))
+            {
+                _document.Phases.Add(phase);
+                any = true;
+            }
+            if (!any) return;
+
+            try
+            {
+                var json = JsonSerializer.Serialize(_document, JsonOptions);
+                File.WriteAllText(TempPath, json);
+                File.Move(TempPath, OutputPath, true);
+            }
+            catch (Exception ex)
+            {
+                LogThrottle.Warn("dumper-write", "RuntimeDumper write: " + ex.GetType().Name + ": " + ex.Message);
+            }
+        }
+    }
+
+    // Aufruf aus Poller.OnDestroy() auf dem Main-Thread.
+    public void Dispose()
+    {
+        if (_disposed) return;
+
+        try
+        {
+            if (_runActive)
+            {
+                var end = NewPhase("session_end", Time.unscaledTime, NetworkManager.Singleton);
+                end.RunEndReason = Protocol.Unavailable;
+                Emit(end);
+            }
+        }
+        catch (Exception ex)
+        {
+            LogThrottle.Warn("dumper-dispose", "RuntimeDumper.Dispose: " + ex.GetType().Name + ": " + ex.Message);
+        }
+
+        _disposed = true;
+        _cts.Cancel();
+        try { _writer.Wait(WriterShutdownTimeoutMs); }
+        catch (Exception) { /* Abbruch des Writers ist hier erwartet */ }
+        FlushPending();
+        _cts.Dispose();
+        _signal.Dispose();
+    }
+
+    // ---------------------------------------------------------------- Hilfen
 
     private static T SafeRead<T>(Func<T> fn)
     {
@@ -214,32 +542,48 @@ public sealed class RuntimeDumper
     }
 }
 
-// DTO-Baum für den JSON-Output.
-public sealed class RuntimeDump
+// ---------------------------------------------------------------- DTOs (JSON-Output)
+
+public sealed class RuntimeDumpDocument
 {
     [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; set; }
     [JsonPropertyName("gameVersion")] public string GameVersion { get; set; }
-    [JsonPropertyName("capturedAtMs")] public long CapturedAt { get; set; }
-    [JsonPropertyName("isHost")] public bool IsHost { get; set; }
-    [JsonPropertyName("runManager")] public RunManagerInfo RunManager { get; set; }
-    [JsonPropertyName("partyLevel")] public PartyLevelInfo PartyLevel { get; set; }
-    [JsonPropertyName("store")] public StoreInfo Store { get; set; }
-    [JsonPropertyName("players")] public List<PlayerInfo> Players { get; set; }
-    [JsonPropertyName("statTypeValues")] public Dictionary<string, int> StatTypeValues { get; set; }
-    [JsonPropertyName("elementTypeValues")] public Dictionary<string, int> ElementTypeValues { get; set; }
+    [JsonPropertyName("pluginVersion")] public string PluginVersion { get; set; }
+    [JsonPropertyName("sessionStartedAtMs")] public long SessionStartedAtMs { get; set; }
+    [JsonPropertyName("enums")] public Dictionary<string, Dictionary<string, long>> Enums { get; set; }
+    [JsonPropertyName("phases")] public List<DumpPhase> Phases { get; set; } = new List<DumpPhase>();
+}
 
+public sealed class DumpPhase
+{
+    [JsonPropertyName("phase")] public string Phase { get; set; }
+    [JsonPropertyName("seq")] public long Seq { get; set; }
+    [JsonPropertyName("runIndex")] public int RunIndex { get; set; }
+    [JsonPropertyName("capturedAtMs")] public long CapturedAtMs { get; set; }
+    [JsonPropertyName("sessionTimeSeconds")] public float SessionTimeSeconds { get; set; }
+    [JsonPropertyName("isListening")] public bool IsListening { get; set; }
+    [JsonPropertyName("isHost")] public bool? IsHost { get; set; }
+    [JsonPropertyName("runManager")] public RuntimeDump.RunManagerInfo RunManager { get; set; }
+    [JsonPropertyName("partyLevel")] public RuntimeDump.PartyLevelInfo PartyLevel { get; set; }
+    [JsonPropertyName("players")] public List<RuntimeDump.PlayerInfo> Players { get; set; }
+    [JsonPropertyName("store")] public RuntimeDump.StoreInfo Store { get; set; }
+    [JsonPropertyName("runEndReason")] public object RunEndReason { get; set; }
+}
+
+public static class RuntimeDump
+{
     public sealed class RunManagerInfo
     {
         [JsonPropertyName("runHasStarted")] public bool RunHasStarted { get; set; }
-        [JsonPropertyName("currentRunTimeSeconds")] public float CurrentRunTimeSeconds { get; set; }
+        [JsonPropertyName("currentRunTimeSeconds")] public float? CurrentRunTimeSeconds { get; set; }
         [JsonPropertyName("currentWave")] public int? CurrentWave { get; set; }
         [JsonPropertyName("cycleNumber")] public int? CycleNumber { get; set; }
-        [JsonPropertyName("highestStrongerEnemiesCurseStacks")] public int HighestStrongerEnemiesCurseStacks { get; set; }
+        [JsonPropertyName("highestStrongerEnemiesCurseStacks")] public int? HighestStrongerEnemiesCurseStacks { get; set; }
     }
 
     public sealed class PartyLevelInfo
     {
-        [JsonPropertyName("level")] public int Level { get; set; }
+        [JsonPropertyName("level")] public int? Level { get; set; }
         [JsonPropertyName("currentExperience")] public float? CurrentExperience { get; set; }
     }
 
@@ -247,21 +591,37 @@ public sealed class RuntimeDump
     {
         [JsonPropertyName("isShopPanelActive")] public bool IsShopPanelActive { get; set; }
         [JsonPropertyName("currentStoreType")] public string CurrentStoreType { get; set; }
-        [JsonPropertyName("hasPlayersLeftToChoose")] public bool HasPlayersLeftToChoose { get; set; }
-        [JsonPropertyName("playersLeftToChooseCount")] public int PlayersLeftToChooseCount { get; set; }
-        [JsonPropertyName("hasUsedRerollThisStore")] public bool HasUsedRerollThisStore { get; set; }
+        [JsonPropertyName("hasPlayersLeftToChoose")] public bool? HasPlayersLeftToChoose { get; set; }
+        [JsonPropertyName("playersLeftToChooseCount")] public int? PlayersLeftToChooseCount { get; set; }
+        [JsonPropertyName("playersWhoHaveMadeAChoiceCount")] public int? PlayersWhoHaveMadeAChoiceCount { get; set; }
+        [JsonPropertyName("hasUsedRerollThisStore")] public bool? HasUsedRerollThisStore { get; set; }
+        [JsonPropertyName("hasRerollFinalUpgrade")] public bool? HasRerollFinalUpgrade { get; set; }
+        [JsonPropertyName("rerollsRemaining")] public object RerollsRemaining { get; set; }
         [JsonPropertyName("rerollerCanReroll")] public bool? RerollerCanReroll { get; set; }
         [JsonPropertyName("rerollerRerollsAvailable")] public bool? RerollerRerollsAvailable { get; set; }
         [JsonPropertyName("rerollerInfoParameter")] public string RerollerInfoParameter { get; set; }
+        [JsonPropertyName("rerollerInfoTerm")] public string RerollerInfoTerm { get; set; }
         [JsonPropertyName("itemsCurrentlyInStore")] public List<StoreItemInfo> ItemsCurrentlyInStore { get; set; }
     }
 
     public sealed class StoreItemInfo
     {
         [JsonPropertyName("typeName")] public string TypeName { get; set; }
+        [JsonPropertyName("titleEntry")] public string TitleEntry { get; set; }
+        [JsonPropertyName("descriptionEntry")] public string DescriptionEntry { get; set; }
+        [JsonPropertyName("banCost")] public int? BanCost { get; set; }
+        [JsonPropertyName("pinCost")] public int? PinCost { get; set; }
         [JsonPropertyName("stat")] public string Stat { get; set; }
         [JsonPropertyName("value")] public float? Value { get; set; }
         [JsonPropertyName("rarity")] public string Rarity { get; set; }
+        [JsonPropertyName("statLimitForOffer")] public float? StatLimitForOffer { get; set; }
+        [JsonPropertyName("spellConfiguration")] public string SpellConfiguration { get; set; }
+        [JsonPropertyName("element")] public string Element { get; set; }
+        [JsonPropertyName("variantDataName")] public string VariantDataName { get; set; }
+        [JsonPropertyName("spellVariant")] public string SpellVariant { get; set; }
+        [JsonPropertyName("repeatAmount")] public int? RepeatAmount { get; set; }
+        [JsonPropertyName("staticStatModifierCount")] public int? StaticStatModifierCount { get; set; }
+        [JsonPropertyName("dynamicStatModifierParameters")] public List<float> DynamicStatModifierParameters { get; set; }
         [JsonPropertyName("artifactDataName")] public string ArtifactDataName { get; set; }
     }
 
@@ -270,7 +630,7 @@ public sealed class RuntimeDump
         [JsonPropertyName("clientId")] public ulong ClientId { get; set; }
         [JsonPropertyName("status")] public string Status { get; set; }
         [JsonPropertyName("displayName")] public string DisplayName { get; set; }
-        [JsonPropertyName("revivesPerformed")] public int RevivesPerformed { get; set; }
+        [JsonPropertyName("revivesPerformed")] public int? RevivesPerformed { get; set; }
         [JsonPropertyName("isLocalPlayer")] public bool IsLocalPlayer { get; set; }
         [JsonPropertyName("maxHp")] public float? MaxHp { get; set; }
         [JsonPropertyName("currentHp")] public float? CurrentHp { get; set; }
