@@ -181,7 +181,7 @@ Friendly Fire: Die Klasse `FriendlyFireDamageTakenEventArgs` existiert. Wie
 ### Run-Zustand (verifiziert, `RunManager`)
 - `float get_currentRunTimeInSeconds()`, `float get_currentCycleTimeInSeconds()`, `bool get_runHasStarted()`
 - `float get_currentProgress()`, `int get_highestStrongerEnemiesCurseStacks()`
-- `NetworkVariable<int> CurrentWave { get; }`, `NetworkVariable<int> CycleNumber { get; }`
+- `NetworkVariable<int> CurrentWave { get; set; }`, `NetworkVariable<int> CycleNumber { get; set; }`
 - `int GetCurrentWave()`, `int GetCurrentCycle()`, `float GetCurrentRunTimeInSeconds()`, `float GetCurrentProgress()`, `float GetCurrentCycleTimeInSeconds()`
 - `Action<int> OnCycleStarted { get; set; }`
 - `RunConfiguration Configuration { get; }`, `TMP_Text waveInfoText { get; set; }`
