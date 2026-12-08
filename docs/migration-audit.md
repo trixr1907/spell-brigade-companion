@@ -64,7 +64,7 @@ Tech-Stack laut `package.json` (Version 0.2.0): React 18, Vite 5, Tailwind 3, `m
 
 | Pfad | Inhalt |
 |---|---|
-| `plugin/` (BepInEx 6 IL2CPP, HarmonyX) | Read-Only-Hooks, Main-Thread-Sampler, `ConcurrentQueue`, WebSocket-Server, Delta-Encoder, optionaler JSONL-Recorder. Die bestehende Projektdatei nutzt `Il2Cpp`-Konstruktor (`IntPtr`) und ist damit ein Hinweis auf IL2CPP. Der Build ist noch nicht verifiziert. |
+| `plugin/` (BepInEx 6 IL2CPP, HarmonyX) | Read-Only-Hooks, Main-Thread-Sampler, `ConcurrentQueue`, WebSocket-Client (Option B, siehe Entscheidungspunkt 1), Delta-Encoder, optionaler JSONL-Recorder. Die bestehende Projektdatei nutzt `Il2Cpp`-Konstruktor (`IntPtr`) und ist damit ein Hinweis auf IL2CPP. Der Build ist noch nicht verifiziert. |
 | `protocol/schema.json` und TS-/C#-Typen | Versioniertes Protokoll. |
 | `docs/il2cpp-mapping.md` | Nur verifizierte Symbole mit Signatur. Ist in Phase 1 zu erstellen. |
 | `tools/inspect-interop/` | Reflection- oder Mono.Cecil-Skript für die Interop-DLLs. |
@@ -81,7 +81,7 @@ Tech-Stack laut `package.json` (Version 0.2.0): React 18, Vite 5, Tailwind 3, `m
 - Dort existieren `RunManager`, `GameplayPlayerManager`, `PhaseManager`, `PartyLevelManager`, `StoreManager`, `ArtifactManager`, `ImprovementsManager`, `ReviveManager`, `SpellEquipper`, `SpellInfusionsTracker`, `SpellImprovementsTracker`, `GameplayEndManager`, `SessionManager` und `ChallengeManager`. Die Namen in `plugin/SpellSightBridge/StateReader.cs` sind also belegt, aber ihre Mitglieder und Signaturen müssen noch geprüft werden.
 - `Assembly-CSharp.dll` und `Assembly-CSharp-firstpass.dll` enthalten nur `_PrivateImplementationDetails_`-Typen. Die Spiellogik liegt in `Runtime.dll`.
 - Enums mit Werten (verifiziert): `SpellType`, `SpellVariant`, `SpellTargetType`, `FinalUpgradeType`, `ImprovementStat`, `GameplayStatType`, `BossType` (Squid, Toad, Hydra), `BossPhaseState`, `Objective`, `PlayerStatus`, `ReviveSource`, `RunState`, `RunEndReason`.
-- Offener Konflikt: Der Port steht in `src-tauri/src/bridge.rs` und `plugin/SpellSightBridge/BridgeClient.cs` auf 19789. Der Auftrag nennt `ws://127.0.0.1:19420/ws`. Das muss vor Phase 2 entschieden werden.
+- Offener Konflikt: Der Port steht in `src-tauri/src/bridge.rs` und `plugin/SpellSightBridge/BridgeClient.cs` auf 19789. Der Auftrag nennt `ws://127.0.0.1:19420/ws`. Das muss vor Phase 2 entschieden werden. (Erledigt: entschieden als Option B, Port 19420, siehe Entscheidungspunkt 1.)
 
 ## Entscheidungspunkte
 
