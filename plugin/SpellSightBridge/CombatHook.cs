@@ -50,13 +50,24 @@ internal static class CombatHook
         }
 
         // Nur Spielerquellen haben eine ClientId. Gegner- und Umgebungsschaden hat keine sourceId laut Schema.
+        // PlayerExplosionDamageInfo erbt von ExplosionDamageInfo (nicht von PlayerDamageInfo) und hat ein eigenes
+        // OwnerClientId (verifiziert im Interop-Dump). Explosionen liefern kein Spell, spell bleibt dann unavailable.
+        ulong source;
         var player = info.TryCast<PlayerDamageInfo>();
-        if (player == null)
+        if (player != null)
         {
-            return;
+            source = player.OwnerClientId;
         }
+        else
+        {
+            var explosion = info.TryCast<PlayerExplosionDamageInfo>();
+            if (explosion == null)
+            {
+                return;
+            }
 
-        ulong source = player.OwnerClientId;
+            source = explosion.OwnerClientId;
+        }
 
         // Selbsttreffer sind kein Friendly Fire und zaehlen nicht als Schaden an Gegnern.
         if (victimClientId.HasValue && victimClientId.Value == source)
