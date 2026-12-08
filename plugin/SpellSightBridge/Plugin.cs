@@ -1,4 +1,5 @@
 using BepInEx;
+using HarmonyLib;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using Il2CppInterop.Runtime.Injection;
@@ -26,6 +27,17 @@ public class Plugin : BasePlugin
         UnityEngine.Object.DontDestroyOnLoad(go);
         go.hideFlags = HideFlags.HideAndDontSave;
         go.AddComponent<Poller>();
+
+        // Nur lesender Postfix. Schlägt das Patchen fehl, läuft der Rest weiter und endReason bleibt aus.
+        try
+        {
+            new Harmony(GUID).CreateClassProcessor(typeof(EndHook)).Patch();
+            Log.LogInfo("Lesender Hook aktiv: GameplayEndManager.HandleEnd (Postfix).");
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning("Hook auf GameplayEndManager.HandleEnd fehlgeschlagen, endReason bleibt aus: " + ex.GetType().Name + ": " + ex.Message);
+        }
 
         Log.LogInfo(NAME + " geladen. Bridge-Poller aktiv.");
     }

@@ -89,3 +89,19 @@ public sealed class StateSnapshotData
     [JsonPropertyName("entities")]
     public List<object> Entities { get; set; } = new List<object>();
 }
+
+// run_lifecycle laut protocol/schema.json. endReason erlaubt nur die vier Enum-Werte und wird
+// weggelassen, wenn kein HandleEnd-Aufruf beobachtet wurde.
+public sealed class RunLifecycleData
+{
+    [JsonPropertyName("event")]
+    public string Event { get; set; }
+
+    [JsonPropertyName("wave")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Wave { get; set; }
+
+    [JsonPropertyName("endReason")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string EndReason { get; set; }
+}

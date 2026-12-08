@@ -11,6 +11,10 @@ public sealed class RawSample
     public bool IsHost { get; set; }
     public bool RunActive { get; set; }
     public int? Wave { get; set; }
+
+    // Kopie aus EndHook (Main-Thread). EndSignal zählt HandleEnd-Aufrufe, EndReason ist der letzte Grund.
+    public long EndSignal { get; set; }
+    public string EndReason { get; set; }
 }
 
 // Liest ausschließlich Symbole, die in docs/il2cpp-mapping.md verifiziert sind
@@ -29,6 +33,10 @@ public sealed class StateReader
     public RawSample Sample()
     {
         var sample = new RawSample { T = _clock.Elapsed.TotalSeconds };
+
+        // Vor dem Netzwerk-Check lesen: Endet der Run durch Verlassen der Session, braucht run_end den Grund trotzdem.
+        sample.EndSignal = EndHook.Signal;
+        sample.EndReason = EndHook.Reason;
 
         var net = NetworkManager.Singleton;
         if (net == null || !net.IsListening)
