@@ -80,6 +80,19 @@ test('detectCues: neue Entity anderer Art ergibt keinen scroll_spawn', () => {
   assert.deepEqual(detectCues(state(), next, armed(), AFTER_GRACE).cues, []);
 });
 
+test('detectCues: Respawning vor dem Spawn und Wechsel nach Alive ergeben keinen player_down', () => {
+  // Laut Runtime-Dump meldet das Plugin bei run_start status: Respawning ohne HP-Werte.
+  const prev = state({ players: { p1: player('p1', 'Respawning') } });
+  const next = state({ players: { p1: player('p1', 'Alive') } });
+  assert.deepEqual(detectCues(prev, next, armed(), AFTER_GRACE).cues, []);
+});
+
+test('detectCues: neu erscheinender Spieler mit Respawning ergibt keinen player_down', () => {
+  const prev = state({ players: {} });
+  const next = state({ players: { p1: player('p1', 'Respawning') } });
+  assert.deepEqual(detectCues(prev, next, armed(), AFTER_GRACE).cues, []);
+});
+
 test('detectCues: bekannter Spieler wechselt auf Down ergibt player_down', () => {
   const prev = state({ players: { p1: player('p1', 'Alive') } });
   const next = state({ players: { p1: player('p1', 'Down') } });
