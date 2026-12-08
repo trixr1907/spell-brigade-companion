@@ -26,7 +26,7 @@ namespace SpellSightBridge;
 // Nicht lesbare Werte werden als {"status":"unavailable"} markiert.
 public sealed class RuntimeDumper : IDisposable
 {
-    private const int DocumentSchemaVersion = 2;
+    private const int DocumentSchemaVersion = 3;
     private const float CombatSampleIntervalSeconds = 15f;
     private const int MaxCombatSamplesPerRun = 20;
     private const int MaxPhasesPerSession = 400;
@@ -61,6 +61,7 @@ public sealed class RuntimeDumper : IDisposable
     private long _seq;
     private bool _limitLogged;
     private bool _disposed;
+    private bool _challengeConfigsDumped;
 
     // Aufruf aus Poller.Awake() auf dem Main-Thread.
     public RuntimeDumper()
@@ -196,6 +197,21 @@ public sealed class RuntimeDumper : IDisposable
         phase.RunManager = run == null ? null : ReadRunManager(run);
         phase.PartyLevel = ReadPartyLevel();
         phase.Players = ReadPlayers();
+
+        // Challenge-Fortschritt nur an Run-Grenzen, nicht in jedem combat_sample.
+        bool runBoundary = name != "combat_sample";
+        phase.LocalPlayerState = ReadLocalPlayer(includeChallenges: runBoundary);
+
+        // Konfigurationen (ScriptableObjects) einmal pro Session.
+        if (!_challengeConfigsDumped && name == "run_start")
+        {
+            var configs = ReadChallengeConfigurations();
+            if (configs != null && configs.Count > 0)
+            {
+                phase.ChallengeConfigurations = configs;
+                _challengeConfigsDumped = true;
+            }
+        }
         return phase;
     }
 
@@ -283,6 +299,107 @@ public sealed class RuntimeDumper : IDisposable
                     IsLocalPlayer = gp != null && SafeRead(() => gpm.IsPlayerLocalPlayer(gp)),
                     MaxHp = gp == null ? null : SafeRead(() => (float?)gp.healthContainer?.MaxHealth),
                     CurrentHp = gp == null ? null : SafeRead(() => (float?)gp.healthContainer?.CurrentHealth),
+                });
+            }
+            return result;
+        });
+    }
+
+    // LocalPlayer.Instance (SingletonPersistent<LocalPlayer>), nur Getter laut docs/il2cpp-mapping.md.
+    private static RuntimeDump.LocalPlayerInfo ReadLocalPlayer(bool includeChallenges)
+    {
+        return SafeRead(() =>
+        {
+            var lp = LocalPlayer.Instance;
+            if (lp == null) return null;
+
+            var info = new RuntimeDump.LocalPlayerInfo
+            {
+                IsInitialized = SafeRead(() => (bool?)lp.isInitialized),
+                SelectedCharacter = SafeRead(() => lp.selectedCharacter.ToString()),
+                InfusedElements = SafeRead(() =>
+                {
+                    var set = lp.infusedElements;
+                    if (set == null) return null;
+                    var values = new List<string>();
+                    foreach (var element in set) values.Add(element.ToString());
+                    return values;
+                }),
+                TotalCollectedArtifacts = SafeRead(() => (int?)lp.totalCollectedArtifacts),
+                AttemptedRunsCount = SafeRead(() => (int?)lp.attemptedRunsCount),
+            };
+
+            if (includeChallenges)
+            {
+                info.Challenges = ReadChallenges(lp);
+            }
+            return info;
+        });
+    }
+
+    // GetProgress/IsCompleted werden nur für bereits vorhandene Schlüssel aufgerufen:
+    // Der Methodenkörper ist statisch nicht belegt und könnte sonst Einträge anlegen.
+    private static RuntimeDump.ChallengeStateInfo ReadChallenges(LocalPlayer lp)
+    {
+        return SafeRead(() =>
+        {
+            var cm = lp.challengeManager;
+            if (cm == null) return null;
+
+            var info = new RuntimeDump.ChallengeStateInfo
+            {
+                TotalChallengeAmount = SafeRead(() => (int?)cm.TotalChallengeAmount),
+                Progress = new List<RuntimeDump.ChallengeProgressInfo>(),
+            };
+
+            var dict = SafeRead(() => cm.ProgressForChallenges);
+            if (dict == null) return info;
+
+            foreach (var kv in dict)
+            {
+                var id = kv.Key;
+                var progress = kv.Value;
+                info.Progress.Add(new RuntimeDump.ChallengeProgressInfo
+                {
+                    Id = id.ToString(),
+                    Value = progress == null ? null : SafeRead(() => (int?)progress.Value),
+                    IsCompleted = progress == null ? null : SafeRead(() => (bool?)progress.IsCompleted),
+                    GetProgressResult = SafeRead(() => (float?)cm.GetProgress(id)),
+                    IsCompletedResult = SafeRead(() => (bool?)cm.IsCompleted(id)),
+                });
+            }
+            return info;
+        });
+    }
+
+    private static List<RuntimeDump.ChallengeConfigInfo> ReadChallengeConfigurations()
+    {
+        return SafeRead(() =>
+        {
+            var lp = LocalPlayer.Instance;
+            var cm = lp == null ? null : lp.challengeManager;
+            if (cm == null) return null;
+
+            var dict = cm.ConfigurationForChallenges;
+            if (dict == null) return null;
+
+            var result = new List<RuntimeDump.ChallengeConfigInfo>();
+            foreach (var kv in dict)
+            {
+                var cfg = kv.Value;
+                if (cfg == null) continue;
+                result.Add(new RuntimeDump.ChallengeConfigInfo
+                {
+                    Key = kv.Key.ToString(),
+                    AssetName = SafeRead(() => cfg.name),
+                    Id = SafeRead(() => cfg.Id.ToString()),
+                    Type = SafeRead(() => cfg.Type.ToString()),
+                    Category = SafeRead(() => cfg.Category.ToString()),
+                    TargetValue = SafeRead(() => (int?)cfg.TargetValue),
+                    GetTargetValueResult = SafeRead(() => (float?)cfg.GetTargetValue()),
+                    IsBinaryChallenge = SafeRead(() => (bool?)cfg.IsBinaryChallenge()),
+                    Order = SafeRead(() => (int?)cfg.Order),
+                    Disabled = SafeRead(() => (bool?)cfg.Disabled),
                 });
             }
             return result;
@@ -433,6 +550,10 @@ public sealed class RuntimeDumper : IDisposable
         AddEnum<PlayerStatus>(tables);
         AddEnum<RunEndReason>(tables);
         AddEnum<RunState>(tables);
+        AddEnum<ChallengeId>(tables);
+        AddEnum<ChallengeType>(tables);
+        AddEnum<ChallengeCategory>(tables);
+        AddEnum<CharacterId>(tables);
         return tables;
     }
 
@@ -568,10 +689,51 @@ public sealed class DumpPhase
     [JsonPropertyName("players")] public List<RuntimeDump.PlayerInfo> Players { get; set; }
     [JsonPropertyName("store")] public RuntimeDump.StoreInfo Store { get; set; }
     [JsonPropertyName("runEndReason")] public object RunEndReason { get; set; }
+    [JsonPropertyName("localPlayer")] public RuntimeDump.LocalPlayerInfo LocalPlayerState { get; set; }
+    [JsonPropertyName("challengeConfigurations")] public List<RuntimeDump.ChallengeConfigInfo> ChallengeConfigurations { get; set; }
 }
 
 public static class RuntimeDump
 {
+    public sealed class LocalPlayerInfo
+    {
+        [JsonPropertyName("isInitialized")] public bool? IsInitialized { get; set; }
+        [JsonPropertyName("selectedCharacter")] public string SelectedCharacter { get; set; }
+        [JsonPropertyName("infusedElements")] public List<string> InfusedElements { get; set; }
+        [JsonPropertyName("totalCollectedArtifacts")] public int? TotalCollectedArtifacts { get; set; }
+        [JsonPropertyName("attemptedRunsCount")] public int? AttemptedRunsCount { get; set; }
+        [JsonPropertyName("challenges")] public ChallengeStateInfo Challenges { get; set; }
+    }
+
+    public sealed class ChallengeStateInfo
+    {
+        [JsonPropertyName("totalChallengeAmount")] public int? TotalChallengeAmount { get; set; }
+        [JsonPropertyName("progress")] public List<ChallengeProgressInfo> Progress { get; set; }
+    }
+
+    public sealed class ChallengeProgressInfo
+    {
+        [JsonPropertyName("id")] public string Id { get; set; }
+        [JsonPropertyName("value")] public int? Value { get; set; }
+        [JsonPropertyName("isCompleted")] public bool? IsCompleted { get; set; }
+        [JsonPropertyName("getProgressResult")] public float? GetProgressResult { get; set; }
+        [JsonPropertyName("isCompletedResult")] public bool? IsCompletedResult { get; set; }
+    }
+
+    public sealed class ChallengeConfigInfo
+    {
+        [JsonPropertyName("key")] public string Key { get; set; }
+        [JsonPropertyName("assetName")] public string AssetName { get; set; }
+        [JsonPropertyName("id")] public string Id { get; set; }
+        [JsonPropertyName("type")] public string Type { get; set; }
+        [JsonPropertyName("category")] public string Category { get; set; }
+        [JsonPropertyName("targetValue")] public int? TargetValue { get; set; }
+        [JsonPropertyName("getTargetValueResult")] public float? GetTargetValueResult { get; set; }
+        [JsonPropertyName("isBinaryChallenge")] public bool? IsBinaryChallenge { get; set; }
+        [JsonPropertyName("order")] public int? Order { get; set; }
+        [JsonPropertyName("disabled")] public bool? Disabled { get; set; }
+    }
+
     public sealed class RunManagerInfo
     {
         [JsonPropertyName("runHasStarted")] public bool RunHasStarted { get; set; }

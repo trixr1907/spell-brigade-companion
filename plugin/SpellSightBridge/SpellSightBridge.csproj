@@ -31,6 +31,9 @@
     <Reference Include="Il2Cppmscorlib" Private="false">
       <HintPath>$(GameDir)\BepInEx\interop\Il2Cppmscorlib.dll</HintPath>
     </Reference>
+    <Reference Include="Il2CppSystem.Core" Private="false">
+      <HintPath>$(GameDir)\BepInEx\interop\Il2CppSystem.Core.dll</HintPath>
+    </Reference>
     <Reference Include="UnityEngine" Private="false">
       <HintPath>$(GameDir)\BepInEx\interop\UnityEngine.dll</HintPath>
     </Reference>
